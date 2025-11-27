@@ -94,9 +94,10 @@ class S3Client:
                           file_id: int,
                           category: str,
                           expansion: str,
+                          old_expansion:str
                           ):
         try:
-            await self.delete_file(category, file_id, expansion)
+            await self.delete_file(category, file_id, old_expansion)
             await self.upload_file(file, file_id, category, expansion)
         except Exception as e:
             raise HTTPException(status_code=500, detail=str(e))

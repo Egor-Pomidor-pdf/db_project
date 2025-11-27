@@ -52,6 +52,7 @@ async def update_file(
         category: str,
         file_id: int,
         expansion: str,
+        old_expansion:str,
         photo: UploadFile = File(...),
 ):
     try:
@@ -66,10 +67,12 @@ async def update_file(
         file_content = await photo.read()
 
         # Загружаем файл в S3
-        file_url = await file_manager.upload_file(file_content, file_id, category, expansion)
+        file_url = await file_manager.update_file(file_content, file_id, category, expansion,old_expansion)
 
         if category == "manuals":
             await FileLogger(int(user.id), uow).log_for_manual(file_id)
+        if category == "resident":
+            await FileLogger(int(user.id),uow).log_for_resident(file_id)
 
         return {
             'status': 'success',

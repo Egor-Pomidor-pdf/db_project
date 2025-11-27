@@ -33,7 +33,6 @@ class TokenValidationMiddleware(BaseHTTPMiddleware):
 
         access_token = cookies.get("access_token")
         refresh_token = cookies.get("refresh_token")
-        print(f"Access token from cookies: {access_token}")
 
         if not access_token:
             return await self._handle_missing_access_token(request, refresh_token, call_next)
@@ -43,19 +42,15 @@ class TokenValidationMiddleware(BaseHTTPMiddleware):
             return await self._validate_payload_and_continue(request, payload, call_next)
 
         except jwt.ExpiredSignatureError:
-            print('Access token expired, attempting to refresh', access_token)
             return await self._handle_token_refresh(request, refresh_token, call_next)
 
         except (JWTError, HTTPException) as e:
-            print(f'Token validation error: {e}')
             return self._create_error_response(e)
 
     async def _handle_missing_access_token(self, request, refresh_token, call_next):
-        print('Access token missing')
         if refresh_token:
             return await self._handle_token_refresh(request, refresh_token, call_next)
         else:
-            print('No refresh_token found, returning 401')
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Access token missing and no refresh_token"},
@@ -94,10 +89,6 @@ class TokenValidationMiddleware(BaseHTTPMiddleware):
             new_headers = [(k.encode(), v.encode()) for k, v in request.headers.items() if k.lower() != "cookie"]
             new_headers.append(("cookie".encode(), new_cookie.encode()))
             request.scope["headers"] = new_headers
-
-            print('новый токен', tokens["access_token"])
-            print('токен в запросе', request.cookies.get("access_token"))
-
             # Вызываем следующий обработчик
             result = await call_next(request)
             if isinstance(result, Response):
@@ -108,7 +99,6 @@ class TokenValidationMiddleware(BaseHTTPMiddleware):
             return result
 
         except HTTPException as e:
-            print(f'Refresh error: {e.detail}')
             response = JSONResponse(
                 status_code=e.status_code,
                 content={"detail": e.detail},

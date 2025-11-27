@@ -16,18 +16,5 @@ async def get_list_logs(
         uow: UOWDep,
         filters: LogsFilters
 ):
-    # if filters.type:
-    #     try:
-    #         print(filters.type)
-    #         filters.type = LogType(filters.type)
-    #     except ValueError:
-    #         raise HTTPException(status_code=422, detail="Invalid type value")
-    #
-    # if filters.action:
-    #     try:
-    #         filters.action = LogAction(filters.action)
-    #     except ValueError:
-    #         raise HTTPException(status_code=422, detail="Invalid action value")
     res = await LogService(uow).get_logs(filters)
-    print(res)
     return res

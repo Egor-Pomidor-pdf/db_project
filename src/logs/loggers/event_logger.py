@@ -32,15 +32,16 @@ class EventLogger(ILogger):
 
         old_event = await self.uow.event.get_event_for_logs(id)
         updates = self._get_string_update(data, old_event)
-        log_entry = LogsCreate(
-            admin_id=self.admin_id,
-            type=LogType.EVENTS,
-            action=LogAction.UPDATED,
-            object_action=updates,
-            location_id=old_event.location_id,
-        )
+        if updates:
+            log_entry = LogsCreate(
+                admin_id=self.admin_id,
+                type=LogType.EVENTS,
+                action=LogAction.UPDATED,
+                object_action=updates,
+                location_id=old_event.location_id,
+            )
 
-        await self.uow.logs.add_one(log_entry.model_dump())
+            await self.uow.logs.add_one(log_entry.model_dump())
 
     async def log_for_create(self, data):
         data: EventCreate
@@ -76,8 +77,8 @@ class EventLogger(ILogger):
         new_location_name = self.location_mapper.get(data.location_id, f"Сделал событие общим")
         if data.location_id != old_event.location_id:
             changes.append(f"Локация: {old_location_name} -> {new_location_name}")
-
-        return "\n".join(changes) if changes else "Изменений нет"
+        if len(changes) > 1:
+            return "\n".join(changes) if changes else "Изменений нет"
 
     def _format_val(self, value: Any) -> str:
         if isinstance(value, datetime):

@@ -26,14 +26,15 @@ class ResidentLogger(ILogger):
 
         old_data = await self.uow.residents.get_current_resident(id)
         updates = self._get_string_update(data, old_data)
-        log_entry = LogsCreate(
-            admin_id=self.admin_id,
-            type=LogType.RESIDENTS,
-            action=LogAction.UPDATED,
-            object_action=updates
-        )
+        if updates:
+            log_entry = LogsCreate(
+                admin_id=self.admin_id,
+                type=LogType.RESIDENTS,
+                action=LogAction.UPDATED,
+                object_action=updates
+            )
 
-        await self.uow.logs.add_one(log_entry.model_dump())
+            await self.uow.logs.add_one(log_entry.model_dump())
 
     async def log_for_create(self, data):
         data: ResidentCreate
@@ -58,7 +59,8 @@ class ResidentLogger(ILogger):
 
         if data.discount_value is not None and data.discount_value != old_resident.discount_value:
             changes.append(f"Размер скидки: {old_resident.discount_value} -> {data.discount_value}")
-        return "\n".join(changes) if changes else "Изменений нет"
+        if len(changes) > 1:
+            return "\n".join(changes) if changes else "Изменений нет"
 
 
 

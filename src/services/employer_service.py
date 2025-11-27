@@ -175,6 +175,64 @@ class EmployerService:
                     detail="Internal server error during registration"
                 )
 
+    async def add_creator(self, uow: IUnitOfWork, employer: EmployerCreate):
+        async with uow:
+            try:
+                # Проверка существующего ФИО
+                is_exist_fio = await uow.employers.valid_employer(fio=employer.fio)
+                if is_exist_fio:
+                    raise HTTPException(status_code=409, detail='Name already registered')
+
+                # Проверка существующего email
+                if_exist_email = await uow.employers.valid_employer(email=employer.email)
+                if if_exist_email:
+                    raise HTTPException(status_code=409, detail='Email already registered')
+
+                generated_password = uuid.uuid4().hex[:8]
+
+                hash_password = bcrypt_context.hash(generated_password)
+
+                # Подготовка данных
+                data = {
+                    "email": employer.email,
+                    "fio": employer.fio.lower(),
+                    "work_type": employer.work_type.lower(),
+                    "is_admin": employer.is_admin,
+                    "contacts": employer.contacts,
+                    "description": employer.description,
+                    "hashed_password": hash_password,
+                    "date_of_birth": employer.date_of_birth,
+                    "location_id": employer.location_id,
+                }
+
+                # Добавление работника
+                id = await uow.employers.add_one(data)
+
+                try:
+                    await self._send_email_registration(employer.email, generated_password)
+                except Exception as e:
+                    print('почта ошибка', e)
+                    await uow.rollback()
+                    raise HTTPException(
+                        status_code=503,  # Service Unavailable
+                        detail="Не удалось отправить письмо с данными для входа."
+                    )
+                await uow.commit()
+                return id
+
+
+            except HTTPException:
+                raise
+
+            except Exception as e:
+                # Все остальные ошибки - возвращаем 500
+                await uow.rollback()
+                print(f"Ошибка при регистрации: {e}")
+                raise HTTPException(
+                    status_code=500,
+                    detail="Internal server error during registration"
+                )
+
     async def edit_employer(self, uow: IUnitOfWork, new_data: dict, id: int, admin_id: int):
         async with uow:
             await EmployeeLogger(admin_id, uow).log_for_update(id, new_data)

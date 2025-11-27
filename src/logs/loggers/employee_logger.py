@@ -34,21 +34,22 @@ class EmployeeLogger(ILogger):
             location_id=data.get('location_id'),
         )
 
-
         old_employee = await self.uow.employers.get_employee_for_logs(id)
         updates = self._get_string_update(data_update, old_employee)
-        log_entry = LogsCreate(
-            admin_id=self.admin_id,
-            type=LogType.EMPLOYEE,
-            action=LogAction.UPDATED,
-            object_action=updates,
-            location_id=old_employee.location_id,
-        )
+        if updates:
+            log_entry = LogsCreate(
+                admin_id=self.admin_id,
+                type=LogType.EMPLOYEE,
+                action=LogAction.UPDATED,
+                object_action=updates,
+                location_id=old_employee.location_id,
+            )
 
-        await self.uow.logs.add_one(log_entry.model_dump())
+            await self.uow.logs.add_one(log_entry.model_dump())
 
     async def log_for_create(self, data):
         data: EmployerCreate
+
         log_entry = LogsCreate(
             admin_id=self.admin_id,
             type=LogType.EMPLOYEE,
@@ -60,7 +61,7 @@ class EmployeeLogger(ILogger):
 
     def _get_string_update(self, data: EmployerUpdateAdmin, old_employee: EmployerRead):
         changes = []
-        changes.append(f'ФИО редактируемого сотрудника {old_employee.fio}')
+        changes.append(f'ФИО редактируемого {old_employee.fio}')
 
         # Обычные поля
         if data.work_type is not None and data.work_type != old_employee.work_type:
@@ -80,7 +81,8 @@ class EmployeeLogger(ILogger):
 
             if old_normalized != new_normalized:
                 changes.append(f"Локация: {old_location} -> {new_location}")
-        return "\n".join(changes) if changes else "Изменений нет"
+        if len(changes) > 1:
+            return "\n".join(changes) if changes else "Изменений нет"
 
     def _format_is_admin(self, new_is_admin: bool):
         return 'Выдал права администратора' if new_is_admin == True else 'Отключил права администратора'

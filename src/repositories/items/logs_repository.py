@@ -26,6 +26,8 @@ class LogsRepository(SQLAlchemyRepository):
         if filters.date_created:
             stmt = stmt.where(self.model.date_created == filters.date_created)
 
+
+
         stmt = stmt.where(self.model.location_id == filters.location_id)
 
 

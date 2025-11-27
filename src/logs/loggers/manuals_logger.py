@@ -32,15 +32,16 @@ class ManualLogger(ILogger):
 
         old_manual = await self.uow.card.find_one(id=id)
         updates = self._get_string_update(data, old_manual)
-        log_entry = LogsCreate(
-            admin_id=self.admin_id,
-            type=LogType.MANUAL,
-            action=LogAction.UPDATED,
-            object_action=updates,
-            location_id=old_manual.location_id,
-        )
+        if updates:
+            log_entry = LogsCreate(
+                admin_id=self.admin_id,
+                type=LogType.MANUAL,
+                action=LogAction.UPDATED,
+                object_action=updates,
+                location_id=old_manual.location_id,
+            )
 
-        await self.uow.logs.add_one(log_entry.model_dump())
+            await self.uow.logs.add_one(log_entry.model_dump())
 
     async def log_for_create(self, data):
         data: EventCreate
@@ -64,12 +65,9 @@ class ManualLogger(ILogger):
         if data.description is not None and data.description != old_manual.description:
             changes.append(f"Изменено описание")
 
-        # Особый случай для локации
-
         old_location_name = self.location_mapper.get(old_manual.location_id, f"Общая методичка")
         new_location_name = self.location_mapper.get(data.location_id, f"Сделал методичку общей")
         if data.location_id != old_manual.location_id:
             changes.append(f"Локация: {old_location_name} -> {new_location_name}")
-
-        return "\n".join(changes) if changes else "Изменений нет"
-
+        if len(changes) > 1:
+            return "\n".join(changes) if changes else "Изменений нет"

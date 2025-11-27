@@ -100,7 +100,7 @@ def create_refresh_token(data: dict, expires_delta: timedelta):
 def create_tokens(user_id: str, is_admin: bool, ip: str):
     access_token = create_access_token(
         {"sub": user_id, "is_admin": is_admin},
-        expires_delta=timedelta(minutes=1)
+        expires_delta=timedelta(minutes=15)
     )
 
     refresh_token = create_refresh_token(
