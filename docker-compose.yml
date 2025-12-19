@@ -4,21 +4,21 @@ networks:
   futura_network:
 
 services:
-#  db:
-#    container_name: postgres
-#    image: postgres:latest
-#    environment:
-#      POSTGRES_USER: ${DB_USER}
-#      POSTGRES_PASSWORD: ${DB_PASS}
-#      POSTGRES_DB: ${DB_NAME}
-#    volumes:
-#      - db_data:/var/lib/postgresql/data
-#    ports:
-#      - "5432:5432"
-#    env_file:lo
-#      - .env
-#    networks:
-#      - futura_network
+  db:
+    container_name: postgres
+    image: postgres:latest
+    environment:
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASS}
+      POSTGRES_DB: ${DB_NAME}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    env_file:
+      - .env
+    networks:
+      - futura_network
 
   redis:
     image: redis:7-alpine

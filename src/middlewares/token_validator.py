@@ -18,11 +18,21 @@ class TokenValidationMiddleware(BaseHTTPMiddleware):
         "/redoc",
     }
 
+    excluded_paths_prod = {
+        "api/auth/token",
+        "api/auth/refresh",
+        "api/auth/logout",
+        "api/docs",
+        "api/openapi.json",
+        "api/favicon.ico",
+        "api/redoc",
+    }
+
     async def dispatch(self, request: Request, call_next):
         path = request.url.path
 
         # Пускаем без проверок на публичные
-        if path in self.excluded_paths or path.startswith("/static"):
+        if path in self.excluded_paths_prod or path.startswith("/static"):
             return await call_next(request)
 
         auth_header = request.headers.get("authorization")
