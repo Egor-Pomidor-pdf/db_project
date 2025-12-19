@@ -1,63 +1,60 @@
-import jwt
+# admin_middleware.py
 from starlette.middleware.base import BaseHTTPMiddleware
-from fastapi import Request, HTTPException
-from fastapi.responses import RedirectResponse
-from src.utils.jwt_tokens import SECRET_KEY, ALGORITHM, get_token_from_cookie
-
-from fastapi import Request, HTTPException
-from fastapi.responses import RedirectResponse, JSONResponse
-from starlette.middleware.base import BaseHTTPMiddleware
+from fastapi import Request
+from fastapi.responses import JSONResponse
 from jose import jwt, JWTError
 
+from src.config import SECRET_KEY
+from src.utils.jwt_tokens import ALGORITHM
 
 class AdminRoleMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next):
-        # Проверяем, начинается ли путь с /admin
-        if '/admin' not in request.url.path:
-            print('нету админ пути')
+        # Применяем только к /admin путям
+        if "/admin" not in request.url.path:
             return await call_next(request)
 
-        # Получаем токен из кук (или заголовков)
-        token = await get_token_from_cookie(request)
-
-        if not token:
-            print('тут')
+        auth_header = request.headers.get("authorization")
+        if not auth_header or not auth_header.lower().startswith("bearer "):
             return JSONResponse(
                 status_code=401,
-                content={"detail": "Authentication required"},
-                headers={"WWW-Authenticate": "Bearer"}
+                content={"detail": "Not authenticated"},
+                headers={"WWW-Authenticate": "Bearer"},
             )
 
+        token = auth_header.split(" ", 1)[1].strip()
+
         try:
-            # Декодируем токен
             payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
+            user_id = payload.get("sub")
             is_admin = payload.get("is_admin")
 
-            if not is_admin:
-                raise HTTPException(
-                    status_code=403,
-                    detail="Admin access required"
+            if not user_id or is_admin is None:
+                return JSONResponse(
+                    status_code=401,
+                    content={"detail": "Invalid token payload"},
+                    headers={"WWW-Authenticate": "Bearer"},
                 )
 
+            if not is_admin:
+                return JSONResponse(
+                    status_code=403,
+                    content={"detail": "Admin access required"},
+                )
+
+            # при желании:
+            request.state.user_id = user_id
+            request.state.is_admin = is_admin
+
+            return await call_next(request)
 
         except JWTError:
-            print('или тут')
             return JSONResponse(
                 status_code=401,
                 content={"detail": "Invalid or expired token"},
-                headers={"WWW-Authenticate": "Bearer"}
+                headers={"WWW-Authenticate": "Bearer"},
             )
-
-        except HTTPException as he:
-            return JSONResponse(
-                status_code=he.status_code,
-                content={"detail": he.detail}
-            )
-
         except Exception:
             return JSONResponse(
                 status_code=500,
-                content={"detail": "Internal server error"}
+                content={"detail": "Internal server error"},
             )
-
-        return await call_next(request)

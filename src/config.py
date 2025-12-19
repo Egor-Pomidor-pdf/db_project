@@ -1,6 +1,9 @@
 import os
+from datetime import timezone, timedelta
+from typing import Literal
 
 from dotenv import load_dotenv
+from pydantic_settings import BaseSettings
 
 load_dotenv()
 
@@ -28,3 +31,23 @@ VERIFICATION_CODE_TTL = 600
 
 REDIS_URL = os.environ.get("REDIS_URL")
 BOT_URL = os.environ.get("BOT_URL")
+
+MSK = timezone(timedelta(hours=3))
+
+
+class Settings(BaseSettings):
+
+    # Cookie настройки
+    COOKIE_SECURE: bool = True  # В production обязательно True (HTTPS)
+    COOKIE_SAMESITE: Literal["lax", "strict", "none"] = "lax"
+    COOKIE_DOMAIN: str | None = None  # ".yourdomain.com" для поддоменов
+
+    # CORS
+    CORS_ORIGINS: list = [
+        "http://localhost:3000",
+        "http://localhost:5173",
+        "https://yourdomain.com"
+    ]
+
+
+settings = Settings()

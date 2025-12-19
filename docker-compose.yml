@@ -4,21 +4,21 @@ networks:
   futura_network:
 
 services:
-  db:
-    container_name: postgres
-    image: postgres:latest
-    environment:
-      POSTGRES_USER: ${DB_USER}
-      POSTGRES_PASSWORD: ${DB_PASS}
-      POSTGRES_DB: ${DB_NAME}
-    volumes:
-      - db_data:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
-    env_file:
-      - .env
-    networks:
-      - futura_network
+#  db:
+#    container_name: postgres
+#    image: postgres:latest
+#    environment:
+#      POSTGRES_USER: ${DB_USER}
+#      POSTGRES_PASSWORD: ${DB_PASS}
+#      POSTGRES_DB: ${DB_NAME}
+#    volumes:
+#      - db_data:/var/lib/postgresql/data
+#    ports:
+#      - "5432:5432"
+#    env_file:lo
+#      - .env
+#    networks:
+#      - futura_network
 
   redis:
     image: redis:7-alpine
@@ -29,7 +29,9 @@ services:
 
   futura_service:
     container_name: futura_service
-    build: ./
+    build:
+      context: .
+      dockerfile: Dockerfile
     environment:
       DB_USER: ${DB_USER}
       DB_PASS: ${DB_PASS}
@@ -43,10 +45,36 @@ services:
     env_file:
       - .env
     depends_on:
-      - db
+#      - db
       - redis
     networks:
       - futura_network
+
+  celery_worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: celery -A src.celery.celery_app worker --loglevel=info --concurrency=8
+    depends_on:
+      - redis
+    env_file:
+      - .env
+    restart: on-failure
+    networks:
+      - futura_network  # ← добавили!
+
+  celery_beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: celery -A src.celery.celery_app beat --loglevel=info
+    depends_on:
+      - redis
+    env_file:
+      - .env
+    restart: on-failure
+    networks:
+      - futura_network  # ← добавили!
 
 
 volumes:

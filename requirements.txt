@@ -17,3 +17,4 @@ asyncpg~=0.30.0
 python-multipart~=0.0.12
 celery
 psycopg2
+fastapi_mail

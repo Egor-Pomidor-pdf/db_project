@@ -1,7 +1,7 @@
 import datetime
 
 from src.data.unitofwork import IUnitOfWork
-from src.logs.loggers.event_logger import EventLogger
+from src.db_logs.loggers.event_logger import EventLogger
 from src.schemas.items import EventCreate, EventFilter, EventUpdate
 from src.schemas.logs import LogsCreate
 from src.utils.log_decorator import log_action

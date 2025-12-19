@@ -1,7 +1,7 @@
 from fastapi import APIRouter, HTTPException, UploadFile, File
 
 from src.api.dependses import UOWDep
-from src.logs.loggers.file_logger import FileLogger
+from src.db_logs.loggers.file_logger import FileLogger
 from src.utils.file_manager import S3Client
 from src.utils.jwt_tokens import get_current_user, user_dep
 

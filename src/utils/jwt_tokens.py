@@ -1,11 +1,11 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Annotated, Optional
 from fastapi import Depends, HTTPException, status, Request, Response, Cookie
 from fastapi.security import OAuth2PasswordBearer
-from jose import jwt, JWTError
+from jose import jwt, JWTError, ExpiredSignatureError
 from pydantic import BaseModel
 from passlib.context import CryptContext
-from src.config import SECRET_KEY, REFRESH_SECRET_KEY
+from src.config import SECRET_KEY, REFRESH_SECRET_KEY, MSK
 
 ALGORITHM = "HS256"
 REFRESH_TOKEN_COOKIE_NAME = "refresh_token"
@@ -29,7 +29,6 @@ class TokenData(BaseModel):
 async def get_token_from_cookie(request: Request):
     # Сначала проверяем request.state
     if hasattr(request.state, "access_token"):
-        print(f"Token from request.state: {request.state.access_token}")
         return request.state.access_token
 
     # Иначе парсим cookies
@@ -47,65 +46,82 @@ async def get_token_from_cookie(request: Request):
     token = cookies.get("access_token")
     if not token:
         raise HTTPException(status_code=401, detail="Access token missing")
-    print(f"Token from cookies: {token}")
     return token
 
 
-async def get_current_user(request: Request, token: str = Depends(get_token_from_cookie)):
+async def get_current_user(
+    token: str = Depends(oauth2_bearer),
+) -> TokenData:
     try:
-        print('get_current_user', token)
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        id: str = payload.get("sub")
-        is_admin: bool = payload.get("is_admin")
+        user_id: str | None = payload.get("sub")
+        is_admin: bool | None = payload.get("is_admin")
 
-        if id is None or is_admin is None:
+        if user_id is None or is_admin is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid token payload"
+                detail="Invalid token payload",
             )
 
-        return TokenData(id=id, is_admin=is_admin)
+        return TokenData(id=user_id, is_admin=is_admin)
 
-    except jwt.ExpiredSignatureError:
-        print('в получении пользователя-ExpiredSignatureError')
+    except ExpiredSignatureError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Token expired"
+            detail="Token expired",
         )
-    except jwt.InvalidTokenError:
-        print('в получении пользователя-InvalidTokenError')
+    except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid token"
+            detail="Invalid token",
         )
+
+
+def _now_utc() -> datetime:
+    return datetime.now(MSK)
 
 
 user_dep = Annotated[TokenData, Depends(get_current_user)]
 
+async def get_current_admin(user: user_dep) -> TokenData:
+    if not user.is_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin access required",
+        )
+    return user
 
-def create_access_token(data: dict, expires_delta: timedelta):
+def create_access_token(data: dict, expires_delta: timedelta) -> str:
     to_encode = data.copy()
-    expire = datetime.utcnow() + expires_delta
-    to_encode.update({"exp": expire})
+    expire = _now_utc() + expires_delta
+    to_encode.update({
+        "exp": expire,
+        "iat": _now_utc(),
+        "type": "access",
+    })
     return jwt.encode(to_encode, SECRET_KEY, algorithm=ALGORITHM)
 
 
-def create_refresh_token(data: dict, expires_delta: timedelta):
+def create_refresh_token(data: dict, expires_delta: timedelta) -> str:
     to_encode = data.copy()
-    expire = datetime.utcnow() + expires_delta
-    to_encode.update({"exp": expire})
+    expire = _now_utc() + expires_delta
+    to_encode.update({
+        "exp": expire,
+        "iat": _now_utc(),
+        "type": "refresh",
+    })
     return jwt.encode(to_encode, REFRESH_SECRET_KEY, algorithm=ALGORITHM)
 
 
 def create_tokens(user_id: str, is_admin: bool, ip: str):
     access_token = create_access_token(
         {"sub": user_id, "is_admin": is_admin},
-        expires_delta=timedelta(minutes=15)
+        expires_delta=timedelta(minutes=1)
     )
 
     refresh_token = create_refresh_token(
         {"sub": user_id, "is_admin": is_admin, "ip": ip},
-        expires_delta=timedelta(days=7)
+        expires_delta=timedelta(days=30)
     )
 
     return access_token, refresh_token
@@ -114,36 +130,30 @@ def create_tokens(user_id: str, is_admin: bool, ip: str):
 async def validate_refresh_token(refresh_token: str, ip: str) -> TokenData:
     try:
         payload = jwt.decode(refresh_token, REFRESH_SECRET_KEY, algorithms=[ALGORITHM])
+
         user_id = payload.get("sub")
         is_admin = payload.get("is_admin")
-        token_ip = payload.get("ip")
 
         if user_id is None or is_admin is None:
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Invalid refresh token"
-            )
-
-        if token_ip != ip:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="Refresh token IP mismatch"
+                detail="Invalid refresh token",
             )
 
         return TokenData(id=user_id, is_admin=is_admin, ip=ip)
     except JWTError:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid refresh token"
+            detail="Invalid refresh token",
         )
 
 
-async def refresh_tokens(request: Request, response: Response):
-    refresh_token = request.cookies.get("refresh_token")
+async def refresh_tokens(request: Request, response: Response) -> dict:
+    refresh_token = request.cookies.get(REFRESH_TOKEN_COOKIE_NAME)
     if not refresh_token:
         raise HTTPException(
-            status_code=401,
-            detail="Refresh token is missing"
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Refresh token is missing",
         )
 
     client_ip = request.client.host
@@ -153,17 +163,31 @@ async def refresh_tokens(request: Request, response: Response):
         new_access_token, new_refresh_token = create_tokens(
             user_id=token_data.id,
             is_admin=token_data.is_admin,
-            ip=client_ip
+            ip=client_ip,
         )
 
+        # ставим новый refresh в HttpOnly cookie (rotation)
+        response.set_cookie(
+            key=REFRESH_TOKEN_COOKIE_NAME,
+            value=new_refresh_token,
+            httponly=True,
+            secure=False,       # True в проде
+            samesite="lax",   # 'lax'/'strict'/'none'
+            max_age=30 * 24 * 60 * 60,   # 7 дней
+            # domain=COOKIE_DOMAIN,       # при необходимости
+        )
+
+        # access токен отдаём фронту — он положит его в память / localStorage
         return {
             "access_token": new_access_token,
-            "refresh_token": new_refresh_token
+            "token_type": "bearer",
         }
 
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Refresh error: {e}")
         raise HTTPException(
-            status_code=401,
-            detail="Token refresh failed"
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token refresh failed",
         )
+

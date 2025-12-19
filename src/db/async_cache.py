@@ -1,47 +1,44 @@
-from redis.asyncio import Redis, ConnectionPool, ConnectionError
-import os
+# src/infrastructure/redis/pool.py
 import logging
-from typing import AsyncGenerator
+from redis.asyncio import Redis, ConnectionPool
 
-from src.config import REDIS_URL
-
-# Настройка логирования
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-# Глобальный пул соединений
-redis_pool: ConnectionPool | None = None
 
+class RedisPool:
+    """Управление единым пулом соединений Redis"""
 
-async def init_redis() -> None:
-    global redis_pool
-    try:
-        redis_pool = ConnectionPool.from_url(
-            REDIS_URL,
-            decode_responses=True,
-            max_connections=100,
-            socket_timeout=5,
-            socket_connect_timeout=5
-        )
-        # Проверяем подключение
-        async with Redis(connection_pool=redis_pool) as redis:
-            await redis.ping()
-        logger.info("Redis pool connected successfully")
-    except ConnectionError as e:
-        logger.error(f"Failed to connect to Redis: {e}")
-        raise
+    def __init__(self, url: str, max_connections: int = 100):
+        self._url = url
+        self._max_connections = max_connections
+        self._pool: ConnectionPool | None = None
 
+    async def init(self) -> None:
+        """Создать пул при старте приложения"""
+        try:
+            self._pool = ConnectionPool.from_url(
+                self._url,
+                decode_responses=True,
+                max_connections=self._max_connections,
+                socket_timeout=5,
+                socket_connect_timeout=5,
+            )
+            # Проверяем соединение
+            async with self.client() as redis:
+                await redis.ping()
+            logger.info("✅ Redis async pool initialized")
+        except Exception as e:
+            logger.error(f"❌ Failed to init Redis pool: {e}")
+            raise
 
-async def close_redis() -> None:
-    global redis_pool
-    if redis_pool:
-        await redis_pool.disconnect()
-        logger.info("Redis pool disconnected")
+    async def close(self) -> None:
+        """Закрыть пул при остановке приложения"""
+        if self._pool:
+            await self._pool.aclose()
+            logger.info("🔌 Redis async pool closed")
 
-
-async def get_redis() -> AsyncGenerator[Redis, None]:
-    global redis_pool
-    if redis_pool is None:
-        raise RuntimeError("Redis pool not initialized")
-    async with Redis(connection_pool=redis_pool) as redis:
-        yield redis
+    def client(self) -> Redis:
+        """Получить клиент из пула (для использования в async with)"""
+        if self._pool is None:
+            raise RuntimeError("Redis pool not initialized. Call init() first.")
+        return Redis(connection_pool=self._pool)

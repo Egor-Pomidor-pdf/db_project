@@ -53,6 +53,9 @@ class EventRead(BaseModel):
     class Config:
         orm_mode = True
 
+class WorkDayUpdate(BaseModel):
+    location_id: int
+    employer_id: int
 
 class EventReadMain(BaseModel):
     id: int
@@ -128,9 +131,7 @@ class LocationUpdate(BaseModel):
 # ПРИВАТНАЯ СХЕМА
 
 class WorkDayFilter(BaseModel):
-    employer_fio: Optional[str] = None
     location_id: Optional[int] = None
-    work_type: Optional[str] = None
     page: Optional[int] = None
     limit: Optional[int] = None
 

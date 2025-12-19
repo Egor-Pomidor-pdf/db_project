@@ -1,3 +1,5 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -10,10 +12,26 @@ from src.api.residents import router as residents_router
 from src.api.locations import router as location_router
 from src.api.logs import router as logs_router
 from src.api.files import router as files_router
-from src.db.async_cache import init_redis, close_redis
+from src.app_state import AppState
+from src.config import REDIS_URL
+from src.db.async_cache import RedisPool
 from src.middlewares.token_validator import TokenValidationMiddleware
 from src.middlewares.admin_cheker import AdminRoleMiddleware
-app = FastAPI()
+
+redis_pool = RedisPool(REDIS_URL, max_connections=100)
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Startup
+    await redis_pool.init()
+    app.state.redis_pool = redis_pool
+
+    yield
+
+    # Shutdown
+    await redis_pool.close()
+app = FastAPI(lifespan=lifespan)
+app.state = AppState(redis_pool=redis_pool)
 
 
 app.add_middleware(AdminRoleMiddleware)
@@ -39,14 +57,6 @@ app.include_router(location_router)
 app.include_router(files_router)
 
 app.include_router(logs_router)
-
-@app.on_event("startup")
-async def startup_event():
-    await init_redis()
-
-@app.on_event("shutdown")
-async def shutdown_event():
-    await close_redis()
 
 @app.get("/favicon.ico")
 async def favicon():

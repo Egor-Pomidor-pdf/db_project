@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Any
 
 from src.data.unitofwork import UnitOfWork
-from src.logs.logger import ILogger
+from src.db_logs.logger import ILogger
 from src.schemas.items import EventCreate, EventUpdate, EventRead
 from src.schemas.logs import LogsCreate
 from src.schemas.peoples import EmployerUpdateAdmin, EmployerRead, EmployerCreate

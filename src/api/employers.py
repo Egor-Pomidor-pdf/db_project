@@ -21,7 +21,7 @@ async def list_employers(
         uow: UOWDep,
         location_id: int,
         page: int = 1,
-        limit: int = 10,
+        limit: int = 20,
         sort_by: str = "fio",
         sort_order: str = "asc",
         work_type: Optional[str] = None,

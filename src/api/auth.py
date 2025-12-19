@@ -1,31 +1,17 @@
-import random
-import secrets
-from datetime import timedelta, datetime
+from datetime import timedelta
 from typing import Annotated
-
-import jwt
-import redis
-from fastapi import APIRouter, Response, HTTPException, Depends, Request, Response
+from fastapi import APIRouter, HTTPException, Depends, Request, Response
 from fastapi.security import OAuth2PasswordRequestForm
-from fastapi_mail import FastMail, MessageSchema
-from redis.asyncio import Redis
 from starlette.responses import JSONResponse
-
-from src.api.dependses import UOWDep
-from src.config import VERIFICATION_CODE_TTL
-from src.db.async_cache import get_redis
-from src.models.items import LogType, LogAction
-from src.schemas.logs import LogsCreate
+from src.api.dependses import UOWDep, get_redis_pool
+from src.config import settings
+from src.db.async_cache import RedisPool
 from src.schemas.other_requests import EmailRequest, VerifyEmailRequest, PasswordRequest, ResetPasswordRequest, \
     NewPasswordRequest
 from src.schemas.peoples import EmployerCreate
 from src.services.employer_service import EmployerService
-from src.services.work_service import WorkService
-from src.smtp_config import mail_conf
-from src.utils.jwt_tokens import create_access_token, user_dep, Token, create_tokens, REFRESH_TOKEN_COOKIE_NAME, \
-    refresh_tokens, SECRET_KEY, ALGORITHM
-from jose import jwt, JWTError
-
+from src.utils.jwt_tokens import user_dep, Token, create_tokens, REFRESH_TOKEN_COOKIE_NAME, \
+    refresh_tokens
 from src.utils.email_manager import EmailManager
 from src.utils.password_manager import PasswordManager
 
@@ -42,8 +28,7 @@ async def login_for_get_token(
         form_data: Annotated[OAuth2PasswordRequestForm, Depends()],
         uow: UOWDep
 ):
-    # try:
-    # Аутентификация пользователя
+
     user = await EmployerService().authenticate(uow, form_data.username, form_data.password)
     if not user:
         return {'status': False}
@@ -55,23 +40,14 @@ async def login_for_get_token(
         ip=client_ip
     )
 
-    # Устанавливаем ОБА токена в HTTP-only куки
     response.set_cookie(
-        key="access_token",
-        value=access_token,
-        httponly=True,
-        secure=False,
-        samesite="lax",
-        max_age=int(timedelta(minutes=15).total_seconds())  # TTL access token
-    )
-
-    response.set_cookie(
-        key="refresh_token",
+        key=REFRESH_TOKEN_COOKIE_NAME,  # "refresh_token"
         value=refresh_token,
         httponly=True,
-        secure=False,
-        samesite="lax",
-        max_age=int(timedelta(days=7).total_seconds())  # TTL refresh token
+        secure=settings.COOKIE_SECURE,  # False локально, True в проде
+        samesite=settings.COOKIE_SAMESITE,  # "lax"/"strict"/"none"
+        max_age=int(timedelta(days=7).total_seconds()),
+        # domain=settings.COOKIE_DOMAIN,       # если нужно
     )
 
     return {
@@ -98,20 +74,8 @@ async def get_profile(user: user_dep, uow: UOWDep):
 
 
 @router.get('/check_admin')
-async def check_admin(request: Request):
-    token = request.cookies.get("access_token")
-    if not token:
-        return JSONResponse(
-            status_code=401,
-            content={"detail": "Authentication required"},
-            headers={"WWW-Authenticate": "Bearer"}
-        )
-
-    payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-    is_admin = payload.get("is_admin")
-
-    # Проверяем наличие хотя бы одной роли, начинающейся с "admin"
-    if not is_admin:
+async def check_admin(user:user_dep):
+    if not user.is_admin:
         raise HTTPException(
             status_code=400,
             detail="Admin access denied"
@@ -126,7 +90,7 @@ async def check_admin(request: Request):
 async def send_verification_code(
         request: EmailRequest,  # Принимаем JSON
         uow: UOWDep,
-        redis: Redis = Depends(get_redis)
+        redis: RedisPool = Depends(get_redis_pool)
 ):
     email = request.email  # Получаем email из JSON тела
 
@@ -137,7 +101,7 @@ async def send_verification_code(
         raise HTTPException(status_code=409, detail='Email already registered')
 
     email_manager = EmailManager(email)
-    await email_manager.send_code(redis)
+    await email_manager.send_code(redis.client())
     return {"message": "Код подтверждения отправлен"}
 
 
@@ -146,11 +110,11 @@ async def verify_email(
         request: VerifyEmailRequest,  # Принимаем данные как JSON тело
         user: user_dep,
         uow: UOWDep,
-        redis: Redis = Depends(get_redis)
+        redis: RedisPool = Depends(get_redis_pool)
 ):
     # Получаем код из Redis
     email_manager = EmailManager(request.email)
-    is_success = await email_manager.verify_email_and_code(redis, request.code)
+    is_success = await email_manager.verify_email_and_code(redis.client(), request.code)
 
     if not is_success:
         raise HTTPException(
@@ -216,20 +180,20 @@ async def request_reset_link(
         uow: UOWDep,
         request: Request,
         data: ResetPasswordRequest,
-        redis: Redis = Depends(get_redis),
+        redis: RedisPool = Depends(get_redis_pool),
 ):
     is_valid = await EmployerService().validate_email(data.email, uow)
     if not is_valid:
         raise HTTPException(status_code=404, detail="Email is not registered")
 
-    password_manager = PasswordManager(redis)
+    password_manager = PasswordManager(redis.client())
     await password_manager.save_code_and_send(request, data.email)
     return {'status': 'success'}
 
 
 @router.get("/verify-reset-token")
-async def verify_reset_token(token: str, redis: Redis = Depends(get_redis)):
-    password_manager = PasswordManager(redis)
+async def verify_reset_token(token: str, redis: RedisPool = Depends(get_redis_pool)):
+    password_manager = PasswordManager(redis.client())
     return await password_manager.verify_reset_token(token)
 
 
@@ -237,9 +201,9 @@ async def verify_reset_token(token: str, redis: Redis = Depends(get_redis)):
 async def reset_password(
         uow: UOWDep,
         data: NewPasswordRequest,
-        redis: Redis = Depends(get_redis),
+        redis: RedisPool = Depends(get_redis_pool),
 ):
-    password_manager = PasswordManager(redis)
+    password_manager = PasswordManager(redis.client())
     email = await password_manager.clear_redis(data.token)
 
     employer_service = EmployerService()

@@ -1,6 +1,4 @@
 .myenv
 .gitignore
 .env
-alembic/
 .idea
-alembic.ini

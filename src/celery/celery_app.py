@@ -2,7 +2,7 @@ from celery import Celery, signals
 from celery.schedules import crontab
 
 from src.config import REDIS_URL
-from src.db.cache import init_sync_redis, close_sync_redis
+from src.db.cache import sync_redis_pool
 
 app = Celery(
     'celery_app',
@@ -11,8 +11,9 @@ app = Celery(
     include=[
         'src.celery.tasks.redis_update_task',
         'src.celery.tasks.bot_send_task',
-        'src.celery.tasks.delete_scheduler_task',
+        'src.celery.tasks.delete_schedule_task',
         'src.celery.tasks.delete_logs_task',
+        'src.celery.tasks.cache_month_bulk_task'
 
     ]
 )
@@ -35,7 +36,7 @@ app.conf.update(
         },
 
         # Очистка логов - 1 число каждого месяца в 4:00
-        'delete-old-logs-monthly': {
+        'delete-old-db_logs-monthly': {
             'task': 'src.celery.tasks.delete_logs_task',
             'schedule': crontab(day_of_month=1, hour=4, minute=0),
             'options': {'queue': 'cleanup'}
@@ -45,9 +46,9 @@ app.conf.update(
 
 @signals.worker_process_init.connect
 def worker_init(**kwargs):
-    init_sync_redis()
+    sync_redis_pool.init()
 
 
 @signals.worker_process_shutdown.connect
 def worker_shutdown(**kwargs):
-    close_sync_redis()
+    sync_redis_pool.close()

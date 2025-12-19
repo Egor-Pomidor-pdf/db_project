@@ -1,5 +1,5 @@
 from src.data.unitofwork import IUnitOfWork
-from src.logs.loggers.resident_logger import ResidentLogger
+from src.db_logs.loggers.resident_logger import ResidentLogger
 from src.schemas.logs import LogsCreate
 from src.schemas.peoples import ResidentCreate, ResidentUpdate
 

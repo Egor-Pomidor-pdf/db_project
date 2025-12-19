@@ -9,7 +9,7 @@ from datetime import date
 from redis import ConnectionError
 
 from src.data.unitofwork import UnitOfWork
-from src.db.cache import get_sync_redis
+from src.db.cache import sync_redis_pool
 from src.schemas.items import WorkDayRead, WorkDayFilter
 from src.schemas.work_day import CustomJSONEncoder
 
@@ -18,7 +18,7 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
-@app.task(bind=True, max_retries=3)
+@app.task(max_retries=3)
 def update_schedule_cache_after_add(self, year: int, month: int, location_id: int):
     key = f"schedule:{year}-{month}:{location_id}"
     try:
@@ -35,7 +35,7 @@ def update_schedule_cache_after_add(self, year: int, month: int, location_id: in
         schedule_data = asyncio.run(fetch_schedule())
 
         try:
-            redis = get_sync_redis()
+            redis = sync_redis_pool.client()
             serialized = json.dumps(schedule_data, cls=CustomJSONEncoder)
             redis.set(key, serialized, ex=120)
             logger.info(f"Cache updated for {key}")
@@ -49,11 +49,11 @@ def update_schedule_cache_after_add(self, year: int, month: int, location_id: in
         raise self.retry(exc=e, countdown=60)
 
 
-@app.task(bind=True, max_retries=3)
+@app.task(max_retries=3)
 def update_schedule_cache_with_data(self, year: int, month: int, location_id: int, schedule_data: List[WorkDayRead]):
     key = f"schedule:{year}-{month}:{location_id}"
     try:
-        redis = get_sync_redis()
+        redis = sync_redis_pool.client()
         # Сериализуем с кастомным энкодером
         serialized = json.dumps(schedule_data, cls=CustomJSONEncoder)
         redis.set(key, serialized, ex=120)

@@ -6,7 +6,7 @@ from fastapi import HTTPException
 from fastapi_mail import MessageSchema, FastMail
 
 from src.data.unitofwork import IUnitOfWork
-from src.logs.loggers.employee_logger import EmployeeLogger
+from src.db_logs.loggers.employee_logger import EmployeeLogger
 from src.schemas.logs import LogsCreate
 from src.schemas.peoples import EmployerCreate, EmployerUpdateAdmin
 from src.smtp_config import mail_conf

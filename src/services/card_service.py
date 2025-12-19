@@ -1,7 +1,7 @@
 from typing import Optional
 
 from src.data.unitofwork import IUnitOfWork
-from src.logs.loggers.manuals_logger import ManualLogger
+from src.db_logs.loggers.manuals_logger import ManualLogger
 from src.models.items import LogType, LogAction
 from src.schemas.items import CardCreate, CardUpdate
 from src.schemas.logs import LogsCreate

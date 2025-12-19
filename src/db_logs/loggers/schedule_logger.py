@@ -1,10 +1,10 @@
 
 
 from src.data.unitofwork import UnitOfWork
-from src.logs.logger import ILogger
-from src.schemas.items import EventCreate, EventUpdate, EventRead, WorkDayLogsRead
+from src.db_logs.logger import ILogger
+from src.schemas.items import EventCreate, EventUpdate, EventRead, WorkDayLogsRead, WorkDayUpdate
 from src.schemas.logs import LogsCreate
-from src.schemas.work_day import WorkDayUpdate, WorkDayCreate
+from src.schemas.work_day import  WorkDayCreate
 from src.utils.log_enum import LogType, LogAction
 
 
