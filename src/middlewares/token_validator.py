@@ -32,7 +32,7 @@ class TokenValidationMiddleware(BaseHTTPMiddleware):
         path = request.url.path
 
         # Пускаем без проверок на публичные
-        if path in self.excluded_paths_prod or path.startswith("/static"):
+        if path in self.excluded_paths or path.startswith("/static"):
             return await call_next(request)
 
         auth_header = request.headers.get("authorization")
