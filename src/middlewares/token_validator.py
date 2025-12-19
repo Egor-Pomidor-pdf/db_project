@@ -19,13 +19,13 @@ class TokenValidationMiddleware(BaseHTTPMiddleware):
     }
 
     excluded_paths_prod = {
-        "api/auth/token",
-        "api/auth/refresh",
-        "api/auth/logout",
-        "api/docs",
-        "api/openapi.json",
-        "api/favicon.ico",
-        "api/redoc",
+        "/api/auth/token",
+        "/api/auth/refresh",
+        "/api/auth/logout",
+        "/api/docs",
+        "/api/openapi.json",
+        "/api/favicon.ico",
+        "/api/redoc",
     }
 
     async def dispatch(self, request: Request, call_next):

@@ -39,7 +39,7 @@ app.add_middleware(TokenValidationMiddleware)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173","https://futura-employees.ru"],  # Разрешить все источники (замените на конкретный домен для безопасности)
+    allow_origins=["http://localhost:5173","https://futura-employees.ru","https://www.futura-employees.ru"],  # Разрешить все источники (замените на конкретный домен для безопасности)
     allow_credentials=True,
     allow_methods=["*"],  # Разрешить все методы
     allow_headers=["*"],  # Разрешить все заголовки
