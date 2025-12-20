@@ -13,7 +13,8 @@ class TokenValidationMiddleware(BaseHTTPMiddleware):
         "/auth/refresh",
         "/auth/logout",
         "/auth/request-password-reset",
-        "/auth/verify-reset-token"
+        "/auth/verify-reset-token",
+        "/auth/reset-password",
         "/docs",
         "/openapi.json",
         "/favicon.ico",
