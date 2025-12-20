@@ -32,7 +32,6 @@ async def list_employers(
 
     if work_type:
         filter_by["work_type"] = work_type.lower()
-        print('work_type', work_type)
 
     employer_service = EmployerService()
     employers = await employer_service.get_list_employers(
@@ -64,7 +63,7 @@ async def get_employer(uow: UOWDep, id: int):
 @router.put('/edit_employer')
 async def edit_employer(uow: UOWDep, user: user_dep, new_data: EmployerUpdateBasic):
     new_data_dict = new_data.model_dump()
-    await EmployerService().edit_employer(uow, new_data_dict, int(user.id))
+    await EmployerService().edit_yourself(uow, new_data_dict, int(user.id))
     return {
         "status": "ok"
     }

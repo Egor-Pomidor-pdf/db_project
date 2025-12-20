@@ -7,8 +7,7 @@ from fastapi_mail import MessageSchema, FastMail
 
 from src.data.unitofwork import IUnitOfWork
 from src.db_logs.loggers.employee_logger import EmployeeLogger
-from src.schemas.logs import LogsCreate
-from src.schemas.peoples import EmployerCreate, EmployerUpdateAdmin
+from src.schemas.peoples import EmployerCreate
 from src.smtp_config import mail_conf
 from src.utils.jwt_tokens import bcrypt_context
 
@@ -236,6 +235,11 @@ class EmployerService:
     async def edit_employer(self, uow: IUnitOfWork, new_data: dict, id: int, admin_id: int):
         async with uow:
             await EmployeeLogger(admin_id, uow).log_for_update(id, new_data)
+            await uow.employers.edit_one(id=id, data=new_data)
+            await uow.commit()
+
+    async def edit_yourself(self, uow: IUnitOfWork, new_data: dict, id: int):
+        async with uow:
             await uow.employers.edit_one(id=id, data=new_data)
             await uow.commit()
 
