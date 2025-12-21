@@ -1,7 +1,6 @@
 # Stage 1: Builder
 FROM python:3.11-slim as builder
 
-# Установка Poetry
 ENV POETRY_VERSION=1.8.0 \
     POETRY_HOME=/opt/poetry \
     POETRY_NO_INTERACTION=1 \
@@ -16,24 +15,31 @@ ENV PATH="$POETRY_HOME/bin:$PATH"
 
 WORKDIR /app
 
-# Копируем только файлы зависимостей для кеширования
 COPY pyproject.toml poetry.lock* ./
 
-# Устанавливаем зависимости
-RUN poetry install --no-root --no-dev && rm -rf $POETRY_CACHE_DIR
+# --only main вместо --no-dev
+RUN poetry install --only main --no-root && rm -rf $POETRY_CACHE_DIR
 
 # Stage 2: Runtime
 FROM python:3.11-slim
+
+# Non-root пользователь
+RUN groupadd -r appuser && useradd -r -g appuser appuser
 
 ENV VIRTUAL_ENV=/app/.venv \
     PATH="/app/.venv/bin:$PATH"
 
 WORKDIR /app
 
-# Копируем виртуальное окружение из builder
 COPY --from=builder /app/.venv .venv
-
-# Копируем код приложения
 COPY . .
 
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000"]
+# Права на /app
+RUN chown -R appuser:appuser /app
+
+USER appuser
+
+EXPOSE 8000
+
+# Gunicorn с 4 workers (настрой под количество CPU)
+CMD ["gunicorn", "src.main:app", "-w", "2", "-k", "uvicorn.workers.UvicornWorker", "-b", "0.0.0.0:8000", "--access-logfile", "-"]
