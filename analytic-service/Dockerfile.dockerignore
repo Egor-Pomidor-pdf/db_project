@@ -1,0 +1,6 @@
+**
+!common/
+!common/**
+!analytic-service/
+!analytic-service/**
+**/.env*

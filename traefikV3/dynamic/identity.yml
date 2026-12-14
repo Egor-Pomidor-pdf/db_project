@@ -1,0 +1,14 @@
+http:
+  routers:
+    identity:
+      rule: "Host(`localhost`) && (PathPrefix(`/auth/`) || PathPrefix(`/users/`) || Path(`/healthz`))"
+      entryPoints:
+        - web
+      middlewares:
+        - api-rate-limit
+      service: identity
+  services:
+    identity:
+      loadBalancer:
+        servers:
+          - url: http://identity-service:8080

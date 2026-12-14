@@ -1,0 +1,12 @@
+http:
+  routers:
+    orders:
+      rule: "Host(`localhost`) && (Path(`/orders`) || PathPrefix(`/orders/`))"
+      entryPoints: [web]
+      middlewares: [api-rate-limit]
+      service: orders
+  services:
+    orders:
+      loadBalancer:
+        servers:
+          - url: http://order-service:8083

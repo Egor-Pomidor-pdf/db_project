@@ -1,0 +1,6 @@
+**
+!common/
+!common/**
+!identity-service/
+!identity-service/**
+**/.env*

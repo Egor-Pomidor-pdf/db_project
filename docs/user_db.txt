@@ -1,0 +1,50 @@
+erDiagram
+    users {
+        uuid id PK
+        string phone UK "nullable, E.164"
+        string email UK "normalized, required"
+        string password_hash
+        string first_name
+        string last_name
+        timestamp created_at
+    }
+    user_addresses {
+        uuid id PK
+        uuid user_id FK
+        string city
+        string address
+        bool is_default
+    }
+    redis_session {
+        string key "identity:session:<id>"
+        uuid user_id
+        string fingerprint_hash
+        string ip_address
+        string user_agent
+        timestamp created_at
+        timestamp last_seen_at
+        timestamp expires_at
+        string current "current refresh HMAC"
+        string prev "previous refresh HMAC"
+        timestamp prev_expires_at
+    }
+    redis_user_sessions {
+        string key "identity:user_sessions:<user_id>"
+        uuid user_id
+        string session_ids "ordered by creation time"
+    }
+    redis_access_blacklist {
+        string key "identity:blacklist:<jti>"
+        int ttl_sec
+    }
+    users ||--o{ user_addresses : "has"
+    users ||--o| redis_user_sessions : "indexes"
+    redis_user_sessions ||--o{ redis_session : "tracks"
+
+    classDef pg fill:#FFE86D,stroke:#A28E26,color:#574900
+    classDef redis fill:#FFB575,stroke:#CC7830,color:#542700
+    class users pg
+    class user_addresses pg
+    class redis_session redis
+    class redis_user_sessions redis
+    class redis_access_blacklist redis

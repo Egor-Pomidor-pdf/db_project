@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service
+  namespace: friend-net
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: identity-service
+  template:
+    metadata:
+      labels:
+        app: identity-service
+      annotations:
+        vault.hashicorp.com/agent-inject: "true"
+        vault.hashicorp.com/role: "auth-service"
+        # Vault agent пишет /vault/secrets/env — shell-файл с переменными
+        vault.hashicorp.com/agent-inject-secret-env: "secret/data/friend-net/auth"
+        vault.hashicorp.com/agent-inject-template-env: |
+          {{- with secret "secret/data/friend-net/auth" -}}
+          POSTGRES_PASSWORD={{ .Data.data.postgres_password }}
+          JWT_SECRET={{ .Data.data.jwt_secret }}
+          JWT_REFRESH_SECRET={{ .Data.data.jwt_refresh_secret }}
+          {{- end -}}
+    spec:
+      serviceAccountName: auth-service
+      containers:
+        - name: identity-service
+          image: identity-service:local
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c"]
+          args:
+            - "set -a && . /vault/secrets/env && set +a && exec /app/identity-service"
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: identity-service-config
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi

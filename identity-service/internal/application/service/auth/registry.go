@@ -1,0 +1,51 @@
+package auth
+
+import (
+	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/get_sessions"
+	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/introspect"
+	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/login"
+	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/logout"
+	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/refresh"
+	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/register"
+	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/revoke_session"
+	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/jwt"
+	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/pass"
+)
+
+// Registry contains all auth use cases
+type Registry struct {
+	Login         *login.Service
+	Register      *register.Service
+	Refresh       *refresh.Service
+	Logout        *logout.Service
+	Introspect    *introspect.Service
+	GetSessions   *get_sessions.Service
+	RevokeSession *revoke_session.Service
+}
+
+// NewRegistry creates a new auth service registry
+type userRepository interface {
+	login.UserProvider
+	register.UserCreator
+}
+
+type sessionRepository interface {
+	login.SessionManager
+	refresh.SessionManager
+	logout.SessionManager
+	introspect.SessionChecker
+	get_sessions.SessionProvider
+	revoke_session.SessionManager
+}
+
+func NewRegistry(users userRepository, sessions sessionRepository, jwtManager *jwt.Manager, hasher *pass.Hasher) *Registry {
+	return &Registry{
+		Login:         login.NewService(users, sessions, hasher, jwtManager),
+		Register:      register.NewService(users, hasher),
+		Refresh:       refresh.NewService(sessions, jwtManager),
+		Logout:        logout.NewService(sessions, jwtManager),
+		Introspect:    introspect.NewService(sessions, jwtManager),
+		GetSessions:   get_sessions.NewService(sessions),
+		RevokeSession: revoke_session.NewService(sessions),
+	}
+}

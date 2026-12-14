@@ -1,0 +1,5 @@
+**
+!common/
+!common/**
+!order-service/
+!order-service/**

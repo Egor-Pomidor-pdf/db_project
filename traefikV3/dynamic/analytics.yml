@@ -1,0 +1,12 @@
+http:
+  routers:
+    analytics:
+      rule: "Host(`localhost`) && PathPrefix(`/analytics/`)"
+      entryPoints: [web]
+      middlewares: [api-rate-limit, jwt-auth]
+      service: analytics
+  services:
+    analytics:
+      loadBalancer:
+        servers:
+          - url: http://analytic-service:8082

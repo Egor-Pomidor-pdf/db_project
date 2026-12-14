@@ -1,0 +1,58 @@
+services:
+  identity-service:
+    build:
+      context: ..
+      dockerfile: identity-service/Dockerfile
+    env_file: ${IDENTITY_ENV_FILE:-.env}
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DATABASE: identity_service
+      REDIS_ADDR: redis:6379
+      KAFKA_BROKERS: kafka:9092
+      ANALYTIC_TOPIC: ${ANALYTIC_TOPIC:-analytic.event}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - identity-network
+      - traefik-net
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: identity_service
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./internal/infrastructure/migrations/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro,z
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d identity_service"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - identity-network
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+    networks:
+      - identity-network
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  identity-network:
+  traefik-net:
+    external: true

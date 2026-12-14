@@ -1,0 +1,90 @@
+package domain
+
+import (
+	"errors"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+type Status string
+
+const (
+	Created    Status = "CREATED"
+	Paid       Status = "PAID"
+	InDelivery Status = "IN_DELIVERY"
+	Completed  Status = "COMPLETED"
+	Cancelled  Status = "CANCELLED"
+)
+
+var (
+	ErrInvalid          = errors.New("invalid order")
+	ErrVariant          = errors.New("unknown product variant")
+	ErrNotFound         = errors.New("not found")
+	ErrCancelledPayment = errors.New("payment succeeded for cancelled order")
+)
+
+type Line struct{ VariantID, Quantity int64 }
+type Quote struct {
+	Article uuid.UUID
+	Price   int64 // kopecks per unit
+}
+
+type Item struct {
+	ID uuid.UUID
+	Line
+	Quote
+}
+
+type Change struct {
+	Status Status
+	At     time.Time
+}
+
+type Order struct {
+	ID, UserID, AddressID uuid.UUID
+	Status                Status
+	Total                 int64
+	CreatedAt             time.Time
+	Items                 []Item
+	History               []Change
+}
+
+// Common OrderCreated.Amount is a float64. Limit kopecks to consecutive exact integers.
+const MaxTotal int64 = 1<<53 - 1
+
+func NewOrder(userID, addressID uuid.UUID, lines []Line, quotes map[int64]Quote) (*Order, error) {
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	o := &Order{ID: uuid.New(), UserID: userID, AddressID: addressID, CreatedAt: now, Status: Created, History: []Change{{Created, now}}}
+	for _, line := range lines {
+		quote, ok := quotes[line.VariantID]
+		if !ok {
+			return nil, ErrVariant
+		}
+		if quote.Article == uuid.Nil || quote.Price < 0 {
+			return nil, errors.New("invalid product quote")
+		}
+		if line.Quantity <= 0 || quote.Price > (MaxTotal-o.Total)/line.Quantity {
+			return nil, ErrInvalid
+		}
+		o.Total += quote.Price * line.Quantity
+		o.Items = append(o.Items, Item{ID: uuid.New(), Line: line, Quote: quote})
+	}
+	return o, nil
+}
+
+func (s Status) AfterPayment(success bool) (Status, error) {
+	if !success {
+		return s, nil
+	}
+	switch s {
+	case Created:
+		return Paid, nil
+	case Paid, InDelivery, Completed:
+		return s, nil
+	case Cancelled:
+		return s, ErrCancelledPayment
+	default:
+		return s, errors.New("unknown order status")
+	}
+}

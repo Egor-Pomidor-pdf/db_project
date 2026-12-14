@@ -1,0 +1,34 @@
+services:
+  order-service:
+    build:
+      context: ..
+      dockerfile: order-service/Dockerfile
+    environment:
+      DATABASE_URL: postgres://orders:orders@order-postgres:5432/orders?sslmode=disable
+      IDENTITY_URL: http://identity-service:8080
+      KAFKA_BROKERS: kafka:9092
+      ANALYTIC_TOPIC: ${ANALYTIC_TOPIC:-analytic.event}
+    depends_on:
+      order-postgres:
+        condition: service_healthy
+    networks: [orders, traefik-net]
+  order-postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: orders
+      POSTGRES_PASSWORD: orders
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "orders", "-d", "orders"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - orders-data:/var/lib/postgresql/data
+    networks: [orders]
+networks:
+  orders:
+  traefik-net:
+    external: true
+volumes:
+  orders-data:

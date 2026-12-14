@@ -1,0 +1,42 @@
+env: "local"
+
+server:
+  httpAddr: ":8080"
+  shutdownTimeout: "10s"
+
+controller:
+  cookieDomain: ""
+  cookieSecure: false
+  refreshCookieName: "refresh_token"
+
+postgres:
+  host: "postgres"
+  port: 5432
+  user: "postgres"
+  database: "identity_service"
+  sslMode: "disable"
+  maxConns: 25
+  minConns: 5
+  maxConnLifetime: "5m"
+  maxConnIdleTime: "1m"
+  connectTimeout: "10s"
+
+redis:
+  addr: "redis:6379"
+  db: 0
+  dialTimeout: "5s"
+  readTimeout: "3s"
+  writeTimeout: "3s"
+  poolSize: 10
+
+jwt:
+  issuer: "identity-service"
+  accessTTL: "15m"
+  refreshTTL: "720h"
+  gracePeriod: "30s"
+
+pass:
+  cost: 10
+
+graceful:
+  timeout: "10s"
