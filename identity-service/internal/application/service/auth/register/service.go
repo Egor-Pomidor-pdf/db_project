@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+
+	"github.com/meindokuse/cloud-drive/common/events/analytic"
 	"github.com/meindokuse/cloud-drive/identity-service/internal/domain/entity"
 	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/pass"
 	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/terror"
@@ -15,13 +17,15 @@ type UserCreator interface {
 	Create(ctx context.Context, user entity.User) error
 }
 
+type Publisher interface{ Publish(analytic.AnalyticEvent) }
 type Service struct {
+	events Publisher
 	users  UserCreator
 	hasher *pass.Hasher
 }
 
-func NewService(users UserCreator, hasher *pass.Hasher) *Service {
-	return &Service{users: users, hasher: hasher}
+func NewService(users UserCreator, hasher *pass.Hasher, events Publisher) *Service {
+	return &Service{users: users, hasher: hasher, events: events}
 }
 
 type RegisterDTO struct {
@@ -52,8 +56,13 @@ func (s *Service) Register(ctx context.Context, dto RegisterDTO) error {
 	if err != nil {
 		return err
 	}
-	return s.users.Create(ctx, entity.User{
+	user := entity.User{
 		ID: uuid.New(), Email: email, Phone: phone, PasswordHash: hash,
 		FirstName: first, LastName: last, CreatedAt: time.Now().UTC(),
-	})
+	}
+	if err := s.users.Create(ctx, user); err != nil {
+		return err
+	}
+	s.events.Publish(analytic.NewUserRegistered(user.ID, user.CreatedAt))
+	return nil
 }

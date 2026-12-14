@@ -1,0 +1,40 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-service
+  namespace: friend-net
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: order-service
+  template:
+    metadata:
+      labels:
+        app: order-service
+    spec:
+      containers:
+        - name: order-service
+          image: order-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8083
+          envFrom:
+            - configMapRef:
+                name: order-service-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: order-service-secrets
+                  key: DATABASE_URL
+            - name: LOGISTICS_INTERNAL_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: logistics-internal
+                  key: LOGISTICS_INTERNAL_KEY
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8083

@@ -14,8 +14,13 @@ import (
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGTERM, os.Interrupt)
 	defer stop()
-	if err := internal.Run(ctx, config.Load()); err != nil {
-		slog.Error("order service stopped", "error", err)
+	cfg, err := config.Load()
+	if err != nil {
+		slog.Error("configuration failed", "error", err)
+		os.Exit(1)
+	}
+	if err := internal.New(cfg).Run(ctx); err != nil {
+		slog.Error("order-service stopped", "error", err)
 		os.Exit(1)
 	}
 }

@@ -91,4 +91,4 @@ All routes are under `/analytics`. Traefik routes `Host(localhost) && PathPrefix
 ## Producing events from other services
 
 Use `analytic.NewUserRegistered` and `analytic.NewOrderPaid` from `common/events/analytic`.
-Persist the event with `common/outbox.Enqueue` in the same PostgreSQL transaction as the business change.
+Publish through `common/analytics` after commit. Analytics is best-effort and uses no outbox.

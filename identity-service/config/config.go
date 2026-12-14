@@ -1,14 +1,18 @@
 package config
 
 import (
+	_ "embed"
 	"fmt"
 	"log"
-	"os"
 	"sync"
 	"time"
 
-	"github.com/ilyakaznacheev/cleanenv"
+	"github.com/meindokuse/cloud-drive/common/configfile"
+	"github.com/meindokuse/cloud-drive/common/kafkaconfig"
 )
+
+//go:embed config.yaml
+var defaults []byte
 
 var (
 	instance *Config
@@ -20,26 +24,18 @@ func Instance() *Config {
 	once.Do(func() {
 		instance = &Config{}
 
-		configPath := os.Getenv("CONFIG_PATH")
-		if configPath == "" {
-			configPath = "config/config.yaml"
+		if err := configfile.Load(defaults, instance); err != nil {
+			log.Fatalf("config error: %s", err)
 		}
-
-		// Проверяем, существует ли файл
-		if _, err := os.Stat(configPath); err == nil {
-			fmt.Printf("--- Reading Config File: %s ---\n", configPath)
-			// ReadConfig в чистом виде приоритезирует файл,
-			// но если поля в YAML нет, он смотрит на тег env:
-			if err := cleanenv.ReadConfig(configPath, instance); err != nil {
-				log.Fatalf("config error: %s", err)
-			}
-		} else {
-			fmt.Println("--- Config file not found, reading only from Env ---")
-			if err := cleanenv.ReadEnv(instance); err != nil {
-				log.Fatalf("env error: %s", err)
-			}
+		if err := instance.Kafka.Connection.Validate(); err != nil {
+			log.Fatal(err)
 		}
-
+		if err := instance.Kafka.Analytics.Validate(); err != nil {
+			log.Fatal(err)
+		}
+		if instance.LogisticsTimeout <= 0 {
+			log.Fatal("invalid logisticsTimeout")
+		}
 	})
 
 	return instance
@@ -162,20 +158,22 @@ func DefaultCORSConfig() CORSConfig {
 }
 
 type KafkaConfig struct {
-	Brokers       []string `yaml:"brokers" env:"KAFKA_BROKERS" env-default:"localhost:9092" env-separator:","`
-	AnalyticTopic string   `yaml:"analyticTopic" env:"ANALYTIC_TOPIC" env-default:"analytic.event"`
+	kafkaconfig.Connection `yaml:",inline"`
+	Analytics              kafkaconfig.Analytics `yaml:"analytics"`
 }
 
 // Config holds the Identity service configuration.
 type Config struct {
-	Kafka      KafkaConfig      `yaml:"kafka"`
-	Env        string           `yaml:"env"        env:"APP_ENV"        env-default:"local"`
-	Server     ServerConfig     `yaml:"server"`
-	Controller ControllerConfig `yaml:"controller"`
-	Postgres   PostgresConfig   `yaml:"postgres"`
-	Redis      RedisConfig      `yaml:"redis"`
-	JWT        JWTConfig        `yaml:"jwt"`
-	Pass       PassConfig       `yaml:"pass"`
+	LogisticsURL     string           `yaml:"logisticsURL" env:"LOGISTICS_URL"`
+	LogisticsTimeout time.Duration    `yaml:"logisticsTimeout" env:"LOGISTICS_TIMEOUT"`
+	Kafka            KafkaConfig      `yaml:"kafka"`
+	Env              string           `yaml:"env"        env:"APP_ENV"        env-default:"local"`
+	Server           ServerConfig     `yaml:"server"`
+	Controller       ControllerConfig `yaml:"controller"`
+	Postgres         PostgresConfig   `yaml:"postgres"`
+	Redis            RedisConfig      `yaml:"redis"`
+	JWT              JWTConfig        `yaml:"jwt"`
+	Pass             PassConfig       `yaml:"pass"`
 
 	Graceful GracefulConfig `yaml:"graceful"`
 }

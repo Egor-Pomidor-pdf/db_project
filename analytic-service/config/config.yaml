@@ -18,6 +18,9 @@ kafka:
   groupId: "analytic-service"
   enabled: true
   maxWait: 500ms
+  lookupTimeout: 3s
+  retryDelay: 1s
+  watchPartitions: true
 
 batcher:
   size: 500

@@ -52,6 +52,8 @@ func TestRetriesWriteBeforeCommittingOffsets(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := &pipeline{t: t}
 		c := Consumer{reader: p, ingester: p}
+		c.kafkaConfig.RetryDelay = 300 * time.Millisecond
+		start := time.Now()
 		value, err := json.Marshal(analytic.NewUserRegistered(uuid.New(), time.Now()))
 		if err != nil {
 			t.Fatal(err)
@@ -59,6 +61,9 @@ func TestRetriesWriteBeforeCommittingOffsets(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
 		c.process(ctx, []kafka.Message{{Offset: 9, Value: []byte("{")}, {Offset: 10, Value: value}})
+		if time.Since(start) != 2*c.kafkaConfig.RetryDelay {
+			t.Fatal("unexpected Kafka retry delay")
+		}
 		if !slices.Equal(p.calls, []string{"insert", "insert", "commit", "commit"}) {
 			t.Fatalf("calls = %v", p.calls)
 		}

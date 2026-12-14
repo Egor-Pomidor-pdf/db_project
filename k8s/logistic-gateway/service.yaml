@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: logistic-gateway
+  namespace: friend-net
+spec:
+  selector:
+    app: logistic-gateway
+  ports:
+    - name: http
+      port: 8084
+      targetPort: http

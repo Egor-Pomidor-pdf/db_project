@@ -11,5 +11,7 @@ FROM alpine:3.19
 RUN adduser -D order
 USER order
 COPY --from=builder /order-service /app/order-service
+WORKDIR /app
+COPY --from=builder /src/order-service/config/config.yaml config/config.yaml
 EXPOSE 8083
 ENTRYPOINT ["/app/order-service"]

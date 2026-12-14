@@ -40,3 +40,19 @@ pass:
 
 graceful:
   timeout: "10s"
+
+logisticsURL: http://localhost:8084
+logisticsTimeout: 3s
+
+kafka:
+  brokers: ["localhost:9092"]
+  analytics:
+    topic: analytic.event
+    queueSize: 1024
+    requiredAcks: -1
+    autoCreate: true
+    maxAttempts: 3
+    writeTimeout: 3s
+    readTimeout: 3s
+    batchTimeout: 5ms
+    closeTimeout: 5s

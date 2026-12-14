@@ -8,6 +8,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/meindokuse/cloud-drive/common/events/analytic"
+	"github.com/meindokuse/cloud-drive/common/events/logistic"
 	"github.com/meindokuse/cloud-drive/order-service/internal/domain"
 )
 
@@ -27,18 +29,29 @@ type Delivery struct {
 type Repository interface {
 	CreateWithOutbox(context.Context, *domain.Order) error
 	Get(context.Context, uuid.UUID, uuid.UUID) (*domain.Order, error)
-	ApplyPayment(context.Context, Delivery, uuid.UUID, bool) error
+	ApplyPayment(context.Context, Delivery, uuid.UUID, bool) (*analytic.AnalyticEvent, error)
+	ApplyShipment(context.Context, logistic.Transition) error
+	Cancel(context.Context, uuid.UUID, uuid.UUID) error
 }
 
+type Publisher interface{ Publish(analytic.AnalyticEvent) }
 type Service struct {
-	product    Product
-	repository Repository
+	productTimeout time.Duration
+	warehouse      uuid.UUID
+	analytics      Publisher
+	product        Product
+	repository     Repository
 }
 
-func New(product Product, repository Repository) *Service { return &Service{product, repository} }
+func New(product Product, repository Repository, warehouse uuid.UUID, analytics Publisher, productTimeout time.Duration) *Service {
+	return &Service{
+		product: product, repository: repository, warehouse: warehouse,
+		analytics: analytics, productTimeout: productTimeout,
+	}
+}
 
-func (s *Service) Create(ctx context.Context, userID, addressID uuid.UUID, lines []domain.Line) (*domain.Order, error) {
-	if userID == uuid.Nil || addressID == uuid.Nil || len(lines) == 0 {
+func (s *Service) Create(ctx context.Context, userID, pointID uuid.UUID, lines []domain.Line) (*domain.Order, error) {
+	if userID == uuid.Nil || pointID == uuid.Nil || len(lines) == 0 {
 		return nil, domain.ErrInvalid
 	}
 	ids := make([]int64, 0, len(lines))
@@ -50,16 +63,17 @@ func (s *Service) Create(ctx context.Context, userID, addressID uuid.UUID, lines
 		seen[line.VariantID] = true
 		ids = append(ids, line.VariantID)
 	}
-	quoteCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	quoteCtx, cancel := context.WithTimeout(ctx, s.productTimeout)
 	quotes, err := s.product.Quote(quoteCtx, ids)
 	cancel()
 	if err != nil {
 		return nil, errors.Join(ErrProductUnavailable, err)
 	}
-	o, err := domain.NewOrder(userID, addressID, lines, quotes)
+	o, err := domain.NewOrder(userID, pointID, lines, quotes)
 	if err != nil {
 		return nil, err
 	}
+	o.WarehouseID = s.warehouse
 	if err = s.repository.CreateWithOutbox(ctx, o); err != nil {
 		return nil, err
 	}
@@ -71,5 +85,20 @@ func (s *Service) Get(ctx context.Context, userID, id uuid.UUID) (*domain.Order,
 }
 
 func (s *Service) ApplyPayment(ctx context.Context, delivery Delivery, id uuid.UUID, success bool) error {
-	return s.repository.ApplyPayment(ctx, delivery, id, success)
+	event, err := s.repository.ApplyPayment(ctx, delivery, id, success)
+	if err == nil && event != nil {
+		s.analytics.Publish(*event)
+	}
+	return err
+}
+
+func (s *Service) Cancel(ctx context.Context, user, id uuid.UUID) error {
+	return s.repository.Cancel(ctx, user, id)
+}
+
+func (s *Service) ApplyShipment(ctx context.Context, e logistic.Transition) error {
+	if !e.Valid() {
+		return domain.ErrInvalid
+	}
+	return s.repository.ApplyShipment(ctx, e)
 }

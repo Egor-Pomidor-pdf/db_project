@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/google/uuid"
+
 	"github.com/meindokuse/cloud-drive/identity-service/internal/domain/entity"
 	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/terror"
 )
@@ -14,15 +15,19 @@ type Repository interface {
 	UpdateProfile(context.Context, uuid.UUID, entity.ProfilePatch) (*entity.User, error)
 	ListAddresses(context.Context, uuid.UUID) ([]entity.UserAddress, error)
 	CreateAddress(context.Context, entity.UserAddress) (*entity.UserAddress, error)
-	UpdateAddress(context.Context, uuid.UUID, uuid.UUID, entity.AddressPatch) (*entity.UserAddress, error)
 	DeleteAddress(context.Context, uuid.UUID, uuid.UUID) error
 }
 
-type Service struct {
-	repo Repository
+type Points interface {
+	Check(context.Context, uuid.UUID) error
 }
 
-func New(repo Repository) *Service { return &Service{repo: repo} }
+type Service struct {
+	repo   Repository
+	points Points
+}
+
+func New(repo Repository, points Points) *Service { return &Service{repo, points} }
 
 func (s *Service) Profile(ctx context.Context, userID uuid.UUID) (*entity.User, error) {
 	return s.repo.FindByID(ctx, userID)
@@ -41,23 +46,14 @@ func (s *Service) ListAddresses(ctx context.Context, userID uuid.UUID) ([]entity
 	return s.repo.ListAddresses(ctx, userID)
 }
 
-func (s *Service) AddAddress(ctx context.Context, userID uuid.UUID, city, address string, primary bool) (*entity.UserAddress, error) {
-	city, address = strings.TrimSpace(city), strings.TrimSpace(address)
-	if city == "" || address == "" {
-		return nil, terror.NewBadRequestErr("city and address are required", nil)
+func (s *Service) AddAddress(ctx context.Context, userID, pointID uuid.UUID) (*entity.UserAddress, error) {
+	if pointID == uuid.Nil {
+		return nil, terror.NewBadRequestErr("pickup_point_id required", nil)
 	}
-	return s.repo.CreateAddress(ctx, entity.UserAddress{
-		ID: uuid.New(), UserID: userID, City: city, Address: address, IsDefault: primary,
-	})
-}
-
-func (s *Service) UpdateAddress(ctx context.Context, userID, id uuid.UUID, patch entity.AddressPatch) (*entity.UserAddress, error) {
-	patch.City = trimmed(patch.City)
-	patch.Address = trimmed(patch.Address)
-	if (patch.City == nil && patch.Address == nil && !patch.MakeDefault) || blank(patch.City) || blank(patch.Address) {
-		return nil, terror.NewBadRequestErr("provide city, address, or is_default: true", nil)
+	if err := s.points.Check(ctx, pointID); err != nil {
+		return nil, err
 	}
-	return s.repo.UpdateAddress(ctx, userID, id, patch)
+	return s.repo.CreateAddress(ctx, entity.UserAddress{ID: uuid.New(), UserID: userID, PickupPointID: pointID})
 }
 
 func (s *Service) DeleteAddress(ctx context.Context, userID, id uuid.UUID) error {

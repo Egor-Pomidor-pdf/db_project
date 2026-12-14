@@ -8,8 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/meindokuse/cloud-drive/common/events/analytic"
-	"github.com/meindokuse/cloud-drive/common/outbox"
+
 	"github.com/meindokuse/cloud-drive/identity-service/internal/domain/entity"
 	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/terror"
 )
@@ -21,22 +20,16 @@ type Storage struct {
 func NewStorage(pool *pgxpool.Pool) *Storage { return &Storage{pool: pool} }
 
 const userColumns = "id, email, phone, password_hash, first_name, last_name, created_at"
-const addressColumns = "id, user_id, city, address, is_default"
+const addressColumns = "id, user_id, pickup_point_id"
 
 func (s *Storage) Create(ctx context.Context, user entity.User) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "INSERT INTO users ("+userColumns+") VALUES ($1,$2,$3,$4,$5,$6,$7)",
-			user.ID, user.Email, user.Phone, user.PasswordHash, user.FirstName, user.LastName, user.CreatedAt)
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			return terror.NewConflictErr("email or phone already registered", err)
-		}
-		if err != nil {
-			return err
-		}
-		event := analytic.NewUserRegistered(user.ID, user.CreatedAt)
-		return outbox.Enqueue(ctx, tx, user.ID, event.EventType, event)
-	})
+	_, err := s.pool.Exec(ctx, "INSERT INTO users ("+userColumns+") VALUES ($1,$2,$3,$4,$5,$6,$7)",
+		user.ID, user.Email, user.Phone, user.PasswordHash, user.FirstName, user.LastName, user.CreatedAt)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return terror.NewConflictErr("email or phone already registered", err)
+	}
+	return err
 }
 
 func (s *Storage) FindByEmail(ctx context.Context, email string) (*entity.User, error) {
@@ -62,7 +55,7 @@ func scanUser(row pgx.Row) (*entity.User, error) {
 }
 
 func (s *Storage) ListAddresses(ctx context.Context, userID uuid.UUID) ([]entity.UserAddress, error) {
-	rows, err := s.pool.Query(ctx, "SELECT "+addressColumns+" FROM user_addresses WHERE user_id = $1 ORDER BY is_default DESC, id", userID)
+	rows, err := s.pool.Query(ctx, "SELECT "+addressColumns+" FROM user_addresses WHERE user_id = $1 ORDER BY id", userID)
 	if err != nil {
 		return nil, err
 	}
@@ -70,77 +63,19 @@ func (s *Storage) ListAddresses(ctx context.Context, userID uuid.UUID) ([]entity
 }
 
 func (s *Storage) CreateAddress(ctx context.Context, address entity.UserAddress) (*entity.UserAddress, error) {
-	var result *entity.UserAddress
-	err := s.withAddressTx(ctx, address.UserID, func(tx pgx.Tx) error {
-		if address.IsDefault {
-			if err := clearDefault(ctx, tx, address.UserID); err != nil {
-				return err
-			}
-		}
-		var err error
-		result, err = scanAddress(tx.QueryRow(ctx, `INSERT INTO user_addresses (id, user_id, city, address, is_default)
-   VALUES ($1, $2, $3, $4, $5 OR NOT EXISTS (SELECT 1 FROM user_addresses WHERE user_id = $2))
-   RETURNING `+addressColumns, address.ID, address.UserID, address.City, address.Address, address.IsDefault))
-		return err
-	})
-	return result, err
-}
-
-func (s *Storage) UpdateAddress(ctx context.Context, userID, id uuid.UUID, patch entity.AddressPatch) (*entity.UserAddress, error) {
-	var result *entity.UserAddress
-	err := s.withAddressTx(ctx, userID, func(tx pgx.Tx) error {
-		if patch.MakeDefault {
-			if err := clearDefault(ctx, tx, userID); err != nil {
-				return err
-			}
-		}
-		var err error
-		result, err = scanAddress(tx.QueryRow(ctx, `UPDATE user_addresses
-   SET city = COALESCE($3, city), address = COALESCE($4, address), is_default = $5 OR is_default
-   WHERE user_id = $1 AND id = $2 RETURNING `+addressColumns, userID, id, patch.City, patch.Address, patch.MakeDefault))
-		return err
-	})
-	return result, err
+	var result entity.UserAddress
+	err := s.pool.QueryRow(ctx, `INSERT INTO user_addresses (id,user_id,pickup_point_id) VALUES ($1,$2,$3)
+ ON CONFLICT (user_id,pickup_point_id) DO UPDATE SET pickup_point_id=EXCLUDED.pickup_point_id
+ RETURNING id,user_id,pickup_point_id`, address.ID, address.UserID, address.PickupPointID).Scan(&result.ID, &result.UserID, &result.PickupPointID)
+	return &result, err
 }
 
 func (s *Storage) DeleteAddress(ctx context.Context, userID, id uuid.UUID) error {
-	return s.withAddressTx(ctx, userID, func(tx pgx.Tx) error {
-		var wasDefault bool
-		err := tx.QueryRow(ctx, "DELETE FROM user_addresses WHERE user_id = $1 AND id = $2 RETURNING is_default", userID, id).Scan(&wasDefault)
-		if err != nil {
-			return mapNotFound(err, "address not found")
-		}
-		if !wasDefault {
-			return nil
-		}
-		_, err = tx.Exec(ctx, `UPDATE user_addresses SET is_default = true
-   WHERE id = (SELECT id FROM user_addresses WHERE user_id = $1 ORDER BY id LIMIT 1)`, userID)
-		return err
-	})
-}
-
-func (s *Storage) withAddressTx(ctx context.Context, userID uuid.UUID, apply func(pgx.Tx) error) error {
-	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		var id uuid.UUID
-		if err := tx.QueryRow(ctx, "SELECT id FROM users WHERE id = $1 FOR UPDATE", userID).Scan(&id); err != nil {
-			return mapNotFound(err, "user not found")
-		}
-		return apply(tx)
-	})
-}
-
-func clearDefault(ctx context.Context, tx pgx.Tx, userID uuid.UUID) error {
-	_, err := tx.Exec(ctx, "UPDATE user_addresses SET is_default = false WHERE user_id = $1 AND is_default", userID)
-	return err
-}
-
-func scanAddress(row pgx.Row) (*entity.UserAddress, error) {
-	var address entity.UserAddress
-	err := row.Scan(&address.ID, &address.UserID, &address.City, &address.Address, &address.IsDefault)
-	if err != nil {
-		return nil, mapNotFound(err, "address not found")
+	tag, err := s.pool.Exec(ctx, "DELETE FROM user_addresses WHERE user_id=$1 AND id=$2", userID, id)
+	if err == nil && tag.RowsAffected() == 0 {
+		return terror.NewNotFoundErr("address not found", pgx.ErrNoRows)
 	}
-	return &address, nil
+	return err
 }
 
 func mapNotFound(err error, message string) error {

@@ -1,20 +1,30 @@
 # Order Service
 
-Из корня репозитория запустить `make up` с заполненным `identity-service/.env`. Сервис применяет схему к собственной базе PostgreSQL. Traefik направляет `/orders` на порт 8083. Для прямого запуска задать `DATABASE_URL`, `KAFKA_BROKERS` и `IDENTITY_URL`, затем выполнить `go run ./cmd` из каталога сервиса.
+Из корня репозитория запустить `make up` с заполненным `identity-service/.env` и [`logistic-gateway/.env`](../logistic-gateway/README.md). Сервис применяет схему к собственной базе PostgreSQL. Traefik направляет `/orders` на порт 8083. Для прямого запуска задать `DATABASE_URL`, `KAFKA_BROKERS` и `IDENTITY_URL`, `LOGISTICS_URL` и `LOGISTICS_INTERNAL_KEY`, затем выполнить `go run ./cmd` из каталога сервиса.
+
+## Инициализация и настройки
+
+`internal/init.go` собирает хранилище, HTTP-клиенты, продюсеры, сервис заказов, консьюмеры и маршруты. `App.Run` в `internal/app.go` запускает обработку, при остановке дожидается работников Kafka, завершает отправку аналитики и закрывает PostgreSQL.
+
+Базовые параметры заданы в [config/config.yaml](config/config.yaml). `CONFIG_PATH` позволяет подключить файл с частичными изменениями. Переменные окружения, включая [ConfigMap](../k8s/order-service/configmap.yaml), имеют высший приоритет. Пароль БД передавайте через `DATABASE_URL` или `PGPASSWORD`.
+
+- `kafka.outbox.batchSize` и `flushInterval` задают предел пачки и время накопления. `flushFrequency` управляет внутренним буфером Sarama.
+- `kafka.payments` и `kafka.logistics` задают подписки. По умолчанию DLQ получает имя `<topic>.dlq`. Для отдельного топика укажите `dlq` в подписке или задайте `PAYMENT_DLQ` и `LOGISTICS_DLQ`.
+- `kafka.consumer` управляет чтением и повторами. `kafka.analytics` задаёт очередь и параметры асинхронной отправки.
 
 ## Создание и чтение
 
-Передать access JWT покупателя в `Authorization: Bearer <token>`. В `POST /orders` указать существующий адрес покупателя из Identity.
+Передать access JWT покупателя в `Authorization: Bearer <token>`. В `POST /orders` указать `pickup_point_id` из сохранённых ПВЗ (UUID самой точки).
 
 ```json
-{"address_id":"00000000-0000-4000-8000-000000000001","items":[{"variant_id":1,"quantity":2}]}
+{"pickup_point_id":"00000000-0000-4000-8000-000000000001","items":[{"variant_id":1,"quantity":2}]}
 ```
 
 Ответ `201` содержит заказ и заголовок `Location` для `GET /orders/{id}`. Суммы и цены указаны в копейках. Повторный POST создаёт новый заказ.
 
 ## Замена адаптера Product
 
-`application/service/order.Product.Quote(ctx, variantIDs)` получает все варианты одним вызовом. Локальный адаптер знает варианты 1 и 2 по 19900 и 5500 копеек. Для подключения gRPC реализовать этот интерфейс и передать адаптер вместо `product.NewLocal()` в `internal/app.go`. Пропущенный вариант означает «товар не найден». Ошибка вызова прерывает оформление. SQL-транзакция начинается в `CreateWithOutbox` после получения и проверки котировок.
+`application/service/order.Product.Quote(ctx, variantIDs)` получает все варианты одним вызовом. Локальный адаптер знает варианты 1 и 2 по 19900 и 5500 копеек. Для подключения gRPC реализовать этот интерфейс и передать адаптер вместо `product.NewLocal()` в `initGateways` файла `internal/init.go`. Пропущенный вариант означает «товар не найден». Ошибка вызова прерывает оформление. SQL-транзакция начинается в `CreateWithOutbox` после получения и проверки котировок.
 
 ## События
 
@@ -28,7 +38,9 @@ Order сохраняет заказ и снимок `common/events/order.OrderCr
 
 Успех переводит CREATED в PAID, отказ оставляет возможность повторить оплату. Битые события направляются в `payments.events.dlq` с исходными байтами и координатами сообщения. Offset подтверждается после commit PostgreSQL или подтверждённой публикации в DLQ. Имена задаются через `ORDER_TOPIC`, `PAYMENT_TOPIC`, `PAYMENT_GROUP`, `PAYMENT_DLQ`. При отключённом автосоздании топиков создать их перед запуском. Для диагностики использовать логи сервиса, Kafka consumer lag для этой группы и строки outbox с `published_at IS NULL`.
 
-Только при первом переходе `CREATED → PAID` Order записывает `order.paid` в тот же outbox вместе с изменением статуса и историей в одной транзакции. Топик аналитики задаёт `ANALYTIC_TOPIC` (по умолчанию `analytic.event`). Сумма и время создания берутся из заказа, время оплаты — из новой записи истории. Отказ и повторные подтверждения не создают событие. См. [описание Analytics](../analytic-service/README.md).
+Первый переход `CREATED → PAID` создаёт задание `order.fulfillment.requested` в outbox для `orders.fulfillment`. Событие `order.paid` уходит в Analytics через асинхронный producer после commit. События `logistics.events` обновляют состояние до `READY_FOR_PICKUP`. Выдачу подтверждает Logistics через внутренний HTTP API. См. [маршрут заказа](../docs/order/order-v2-logistic-gateway-plan.md).
+
+История доступна по `GET /orders/{id}/history`. Отменить неоплаченный заказ можно через `POST /orders/{id}/cancel`.
 
 ## Проверки
 

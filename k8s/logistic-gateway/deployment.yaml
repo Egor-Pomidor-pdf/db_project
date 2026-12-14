@@ -1,0 +1,45 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: logistic-gateway
+  namespace: friend-net
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: logistic-gateway
+  template:
+    metadata:
+      labels:
+        app: logistic-gateway
+    spec:
+      containers:
+        - name: logistic-gateway
+          image: logistic-gateway:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8084
+          envFrom:
+            - configMapRef:
+                name: logistic-gateway-config
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: logistic-gateway-secrets
+                  key: DATABASE_URL
+            - name: SCANNER_KEYS
+              valueFrom:
+                secretKeyRef:
+                  name: logistic-gateway-secrets
+                  key: SCANNER_KEYS
+            - name: LOGISTICS_INTERNAL_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: logistics-internal
+                  key: LOGISTICS_INTERNAL_KEY
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 8084

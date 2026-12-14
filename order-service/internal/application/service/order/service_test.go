@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -52,7 +53,7 @@ func TestProductQuoteBeforeCreate(t *testing.T) {
 				written = true
 				return nil
 			}}
-			_, err := New(product, store).Create(context.Background(), uuid.New(), uuid.New(), []domain.Line{{VariantID: 10, Quantity: 2}, {VariantID: 20, Quantity: 1}})
+			_, err := New(product, store, uuid.New(), nil, time.Second).Create(context.Background(), uuid.New(), uuid.New(), []domain.Line{{VariantID: 10, Quantity: 2}, {VariantID: 20, Quantity: 1}})
 			if !quoted || (err == nil) != (scenario == "success") || written != (scenario == "success") {
 				t.Fatalf("written=%v err=%v", written, err)
 			}

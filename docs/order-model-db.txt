@@ -3,14 +3,20 @@ erDiagram
 
     order_statuses {
         int id PK
-        string code UK "CREATED, PAID, IN_DELIVERY, COMPLETED, CANCELLED"
+        string code UK "CREATED, PAID, PROCESSING, PACKED, IN_DELIVERY, READY_FOR_PICKUP, COMPLETED, CANCELLED"
         string description "Человекочитаемое описание"
     }
 
     orders {
         uuid id PK
-        uuid user_id "из Auth"
-        uuid address_id "из Auth"
+        uuid user_id "Identity"
+        uuid pickup_point_id "Logistics"
+        uuid warehouse_id
+        uuid shipment_id UK
+        bigint shipment_version
+        bigint status_version
+        timestamp updated_at
+        timestamp completed_at
         int status_id FK
         numeric total_amount
         timestamp created_at
@@ -19,34 +25,58 @@ erDiagram
     order_items {
         uuid id PK
         uuid order_id FK
+        uuid article
+        int position
         bigint variant_id "из Catalog, gRPC"
         int quantity
         numeric price
     }
 
-    order_status_history {
+    order_status_events {
         bigint id PK
         uuid order_id FK
-        int status_id FK
-        timestamp changed_at
+        int from_status_id FK
+        int to_status_id FK
+        timestamp occurred_at
+        timestamp created_at
+        string source
+        uuid event_id UK
+        bigint status_version
+    }
+
+    shipment_inbox {
+        uuid order_id PK, FK
+        bigint version PK
+        uuid event_id UK
+        jsonb payload
+    }
+
+    processed_messages {
+        string consumer_group PK
+        string topic PK
+        int partition_id PK
+        bigint message_offset PK
     }
 
     outbox {
         bigint id PK
-        uuid aggregate_id
+        uuid aggregate_id FK
+        uuid partition_key
         string event_type
         jsonb payload
+        timestamp published_at
         timestamp created_at
     }
 
     order_statuses ||--o{ orders : "defines current"
-    order_statuses ||--o{ order_status_history : "records"
+    order_statuses ||--o{ order_status_events : "records"
+    orders ||--o{ shipment_inbox : receives
     orders ||--|{ order_items : "contains"
-    orders ||--o{ order_status_history : "tracks"
+    orders ||--o{ order_status_events : "tracks"
     orders ||--o{ outbox : "emits to Kafka"
 
     class order_statuses pg
     class orders pg
     class order_items pg
-    class order_status_history pg
+    class order_status_events pg
     class outbox pg

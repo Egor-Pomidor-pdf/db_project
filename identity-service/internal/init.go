@@ -9,6 +9,8 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 
+	"github.com/meindokuse/cloud-drive/common/analytics"
+	"github.com/meindokuse/cloud-drive/common/pickup"
 	"github.com/meindokuse/cloud-drive/identity-service/config"
 	authv1 "github.com/meindokuse/cloud-drive/identity-service/internal/app/auth/v1"
 	appmiddleware "github.com/meindokuse/cloud-drive/identity-service/internal/app/middleware"
@@ -35,6 +37,7 @@ func (a *App) init(ctx context.Context) error {
 	}
 	a.initHasher()
 	a.initStorages()
+	a.initKafkaProducer()
 	a.initServices()
 	if err := a.initHTTPServer(ctx); err != nil {
 		return err
@@ -91,8 +94,12 @@ func (a *App) initStorages() {
 	a.storages = storage.NewRegistry(a.pool, a.rdb)
 }
 
+func (a *App) initKafkaProducer() {
+	a.events = analytics.New(a.cfg.Kafka.Brokers, a.cfg.Kafka.Analytics)
+}
+
 func (a *App) initServices() {
-	a.authServices = authservice.NewRegistry(a.storages.User, a.storages.Session, a.jwt, a.hasher)
+	a.authServices = authservice.NewRegistry(a.storages.User, a.storages.Session, a.jwt, a.hasher, a.events)
 }
 
 func (a *App) initHTTPServer(_ context.Context) error {
@@ -132,7 +139,7 @@ func (a *App) initHTTPServer(_ context.Context) error {
 	authPrivate.GET("/sessions", authHandler.Sessions)
 	authPrivate.DELETE("/sessions/:session_id", authHandler.RevokeSession)
 
-	userv1.New(userapp.New(a.storages.User)).Routes(router.Group("/users", authHandler.RequireUser()))
+	userv1.New(userapp.New(a.storages.User, pickup.Client{URL: a.cfg.LogisticsURL, Timeout: a.cfg.LogisticsTimeout})).Routes(router.Group("/users", authHandler.RequireUser()))
 	a.httpServer = &http.Server{
 		Addr:              a.cfg.Server.HTTPAddr,
 		Handler:           router,

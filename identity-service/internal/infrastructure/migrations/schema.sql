@@ -9,23 +9,8 @@ CREATE TABLE IF NOT EXISTS users (
 );
 
 CREATE TABLE IF NOT EXISTS user_addresses (
-    id UUID PRIMARY KEY,
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    pickup_point_id UUID NOT NULL,
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    city TEXT NOT NULL CHECK (btrim(city) <> ''),
-    address TEXT NOT NULL CHECK (btrim(address) <> ''),
-    is_default BOOLEAN NOT NULL DEFAULT false
+    UNIQUE (user_id, pickup_point_id)
 );
-
-CREATE INDEX IF NOT EXISTS user_addresses_user_id_idx ON user_addresses(user_id);
-CREATE UNIQUE INDEX IF NOT EXISTS user_addresses_default_idx ON user_addresses(user_id) WHERE is_default;
-
-CREATE TABLE IF NOT EXISTS outbox (
-    id BIGSERIAL PRIMARY KEY,
-    aggregate_id UUID NOT NULL REFERENCES users(id),
-    event_type TEXT NOT NULL,
-    payload JSONB NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    published_at TIMESTAMPTZ,
-    UNIQUE (aggregate_id, event_type)
-);
-CREATE INDEX IF NOT EXISTS outbox_pending ON outbox(id) WHERE published_at IS NULL;

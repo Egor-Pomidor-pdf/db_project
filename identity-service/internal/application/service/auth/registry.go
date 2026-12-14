@@ -38,10 +38,10 @@ type sessionRepository interface {
 	revoke_session.SessionManager
 }
 
-func NewRegistry(users userRepository, sessions sessionRepository, jwtManager *jwt.Manager, hasher *pass.Hasher) *Registry {
+func NewRegistry(users userRepository, sessions sessionRepository, jwtManager *jwt.Manager, hasher *pass.Hasher, events register.Publisher) *Registry {
 	return &Registry{
 		Login:         login.NewService(users, sessions, hasher, jwtManager),
-		Register:      register.NewService(users, hasher),
+		Register:      register.NewService(users, hasher, events),
 		Refresh:       refresh.NewService(sessions, jwtManager),
 		Logout:        logout.NewService(sessions, jwtManager),
 		Introspect:    introspect.NewService(sessions, jwtManager),

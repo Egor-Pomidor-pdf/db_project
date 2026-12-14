@@ -2,72 +2,59 @@ package internal
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"sync"
-	"time"
 
-	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/meindokuse/cloud-drive/common/events/analytic"
-	"github.com/meindokuse/cloud-drive/common/events/order"
+	"github.com/meindokuse/cloud-drive/common/analytics"
+	"github.com/meindokuse/cloud-drive/common/bus"
+	"github.com/meindokuse/cloud-drive/common/httpserver"
+	"github.com/meindokuse/cloud-drive/common/identity"
 	"github.com/meindokuse/cloud-drive/common/outbox"
+	"github.com/meindokuse/cloud-drive/common/pickup"
 	"github.com/meindokuse/cloud-drive/order-service/config"
-	v1 "github.com/meindokuse/cloud-drive/order-service/internal/app/order/v1"
-	app "github.com/meindokuse/cloud-drive/order-service/internal/application/service/order"
-	"github.com/meindokuse/cloud-drive/order-service/internal/infrastructure/gateway/identity"
-	"github.com/meindokuse/cloud-drive/order-service/internal/infrastructure/gateway/product"
-	"github.com/meindokuse/cloud-drive/order-service/internal/infrastructure/messagebus"
+	orderservice "github.com/meindokuse/cloud-drive/order-service/internal/application/service/order"
 	"github.com/meindokuse/cloud-drive/order-service/internal/infrastructure/storage"
 )
 
-func Run(parent context.Context, cfg config.Config) error {
+type App struct {
+	cfg      *config.Config
+	pool     *pgxpool.Pool
+	store    *storage.Store
+	identity *identity.Client
+	products orderservice.Product
+	points   pickup.Client
+	orders   *orderservice.Service
+
+	events     *analytics.Producer
+	payments   *bus.Consumer
+	shipments  *bus.Consumer
+	publisher  *outbox.Publisher
+	httpServer *http.Server
+}
+
+func New(cfg *config.Config) *App {
+	return &App{cfg: cfg}
+}
+
+func (a *App) Run(parent context.Context) error {
 	ctx, stop := context.WithCancel(parent)
 	defer stop()
-	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
-	if err != nil {
+	if err := a.init(ctx); err != nil {
 		return err
 	}
-	defer pool.Close()
-	store := storage.New(pool)
-	if err = store.Migrate(ctx); err != nil {
-		return err
-	}
+	defer a.pool.Close()
+	a.events.Start()
+	defer a.events.Close()
 
-	orders := app.New(product.NewLocal(), store)
-	router := gin.New()
-	router.Use(gin.Recovery())
-	router.GET("/healthz", func(c *gin.Context) { c.Status(http.StatusOK) })
-	v1.Routes(router, orders, identity.New(cfg.IdentityURL))
-	server := &http.Server{Addr: cfg.Addr, Handler: router, ReadHeaderTimeout: 5 * time.Second}
-	consumer := messagebus.NewConsumer(cfg.Brokers, cfg.PaymentTopic, cfg.Group, cfg.DLQ, orders)
 	var workers sync.WaitGroup
-	workers.Go(func() {
-		outbox.RunPublisher(ctx, pool, cfg.Brokers, "order", map[string]string{
-			order.OrderCreated{}.EventType(): cfg.OrderTopic,
-			analytic.OrderPaid:               cfg.AnalyticTopic,
-		})
-	})
-	workers.Go(func() { consumer.Run(ctx) })
-	serverErr := make(chan error, 1)
-	go func() { serverErr <- server.ListenAndServe() }()
-	select {
-	case <-ctx.Done():
-	case err = <-serverErr:
-	}
+	workers.Go(func() { a.publisher.Run(ctx) })
+	workers.Go(func() { a.payments.Run(ctx) })
+	workers.Go(func() { a.shipments.Run(ctx) })
+
+	err := httpserver.Run(ctx, a.httpServer, a.cfg.Server.ShutdownTimeout)
 	stop()
-	drain, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	if shutdownErr := server.Shutdown(drain); shutdownErr != nil {
-		server.Close()
-		if err == nil {
-			err = shutdownErr
-		}
-	}
 	workers.Wait()
-	if errors.Is(err, http.ErrServerClosed) {
-		return nil
-	}
 	return err
 }

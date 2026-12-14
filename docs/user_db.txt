@@ -10,10 +10,8 @@ erDiagram
     }
     user_addresses {
         uuid id PK
+        uuid pickup_point_id "Logistics pickup_points.id"
         uuid user_id FK
-        string city
-        string address
-        bool is_default
     }
     redis_session {
         string key "identity:session:<id>"

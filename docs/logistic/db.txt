@@ -1,41 +1,80 @@
 erDiagram
-    classDef pg fill:#FFE86D,stroke:#A28E26,color:#574900
-
-    shipment_statuses {
-        int id PK
-        string code UK "CREATED, IN_TRANSIT, READY_FOR_PICKUP, DELIVERED"
-        string description "Человекочитаемое описание"
+    warehouses {
+        uuid id PK
+        string name
+        string city
+        string address
+        bool is_active
     }
-
     pickup_points {
         uuid id PK
         string city
         string address
         string work_hours
+        bool is_active
     }
-
+    shipment_statuses {
+        string code PK "CREATED, PROCESSING, PACKED, IN_TRANSIT, READY_FOR_PICKUP, DELIVERED"
+    }
     shipments {
         uuid id PK
-        uuid order_id UK "из Order, через Kafka"
+        uuid order_id UK
+        uuid user_id
+        uuid warehouse_id FK
         uuid pickup_point_id FK
-        int status_id FK
-        timestamp eta
+        string barcode UK
+        string status FK
+        bigint version
+        timestamp created_at
+        timestamp updated_at
+        timestamp delivered_at
+        timestamp order_synced_at
     }
-
+    shipment_items {
+        uuid shipment_id PK, FK
+        uuid order_item_id PK
+        uuid article
+        bigint variant_id
+        bigint quantity
+    }
     shipment_tracking {
         uuid id PK
         uuid shipment_id FK
-        int status_id FK
-        string location
-        timestamp at
+        string from_status FK
+        string to_status FK
+        string operation
+        uuid location_id
+        uuid scan_id UK
+        bigint version
+        timestamp occurred_at
     }
-
-    pickup_points ||--o{ shipments : "receives"
-    shipments ||--o{ shipment_tracking : "tracks"
-    shipment_statuses ||--o{ shipments : "defines current"
-    shipment_statuses ||--o{ shipment_tracking : "defines stage"
-
-    class shipment_statuses pg
-    class pickup_points pg
-    class shipments pg
-    class shipment_tracking pg
+    pickup_codes {
+        uuid shipment_id PK, FK
+        bytea digest
+        timestamp issued_at
+        timestamp expires_at
+        int attempts
+        timestamp used_at
+    }
+    processed_messages {
+        uuid event_id PK
+        uuid order_id UK
+        jsonb payload
+    }
+    outbox {
+        bigint id PK
+        uuid aggregate_id FK
+        uuid partition_key
+        string event_type
+        jsonb payload
+        timestamp created_at
+        timestamp published_at
+    }
+    warehouses ||--o{ shipments : dispatches
+    pickup_points ||--o{ shipments : receives
+    shipments ||--|{ shipment_items : contains
+    shipments ||--|{ shipment_tracking : tracks
+    shipments ||--o| pickup_codes : authorizes
+    shipments ||--o{ outbox : emits
+    shipment_statuses ||--o{ shipments : defines
+    shipment_statuses ||--o{ shipment_tracking : records

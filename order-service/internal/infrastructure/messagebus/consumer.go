@@ -5,26 +5,23 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
-	"strconv"
 	"time"
 
 	"github.com/google/uuid"
 	"github.com/segmentio/kafka-go"
 
+	"github.com/meindokuse/cloud-drive/common/bus"
+	"github.com/meindokuse/cloud-drive/common/events/logistic"
 	"github.com/meindokuse/cloud-drive/common/events/payment"
+	"github.com/meindokuse/cloud-drive/common/kafkaconfig"
+	"github.com/meindokuse/cloud-drive/order-service/config"
 	app "github.com/meindokuse/cloud-drive/order-service/internal/application/service/order"
 	"github.com/meindokuse/cloud-drive/order-service/internal/domain"
 )
 
 func decodePayment(m kafka.Message) (payment.PaymentEvent, error) {
 	var event payment.PaymentEvent
-	var kind string
-	for _, h := range m.Headers {
-		if h.Key == "event_type" {
-			kind = string(h.Value)
-		}
-	}
+	kind := bus.Kind(m)
 	if kind != event.EventType() {
 		return event, fmt.Errorf("unexpected event_type %q", kind)
 	}
@@ -44,83 +41,50 @@ func decodePayment(m kafka.Message) (payment.PaymentEvent, error) {
 	return event, nil
 }
 
-type Consumer struct {
-	reader *kafka.Reader
-	dlq    *kafka.Writer
-	group  string
-	orders *app.Service
-}
-
-func NewConsumer(brokers []string, topic, group, dlq string, orders *app.Service) *Consumer {
-	return &Consumer{group: group, orders: orders,
-		reader: kafka.NewReader(kafka.ReaderConfig{Brokers: brokers, Topic: topic, GroupID: group, WatchPartitionChanges: true, CommitInterval: 0, MaxWait: time.Second}),
-		dlq:    &kafka.Writer{Addr: kafka.TCP(brokers...), Topic: dlq, RequiredAcks: kafka.RequireAll, AllowAutoTopicCreation: true},
-	}
-}
-
-func (c *Consumer) Run(ctx context.Context) {
-	defer c.reader.Close()
-	defer c.dlq.Close()
-	for ctx.Err() == nil {
-		m, err := c.reader.FetchMessage(ctx)
+func Payments(orders *app.Service, payment config.PaymentConfig, retry kafkaconfig.Consumer) bus.Handler {
+	return func(ctx context.Context, m kafka.Message) error {
+		event, err := decodePayment(m)
 		if err != nil {
-			if ctx.Err() == nil {
-				slog.Warn("payment fetch failed", "error", err)
-				pause(ctx, time.Second)
-			}
-			continue
+			return bus.Reject(err)
 		}
-		c.process(ctx, m)
-		for ctx.Err() == nil {
-			if err = c.reader.CommitMessages(ctx, m); err == nil {
+		d := app.Delivery{Group: payment.Group, Topic: m.Topic, Partition: m.Partition, Offset: m.Offset}
+		delay := retry.InitialBackoff
+		for attempt := 1; attempt <= payment.LookupAttempts; attempt++ {
+			err = orders.ApplyPayment(ctx, d, event.OrderId, event.Status.IsSuccess)
+			if !errors.Is(err, domain.ErrNotFound) || attempt == payment.LookupAttempts {
 				break
 			}
-			slog.Warn("payment offset commit failed", "error", err)
-			pause(ctx, time.Second)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(delay):
+				delay = min(delay*2, retry.MaxBackoff)
+			}
 		}
+		if errors.Is(err, domain.ErrCancelledPayment) || errors.Is(err, domain.ErrNotFound) {
+			return bus.Reject(err)
+		}
+		return err
 	}
 }
 
-func (c *Consumer) process(ctx context.Context, m kafka.Message) {
-	event, invalid := decodePayment(m)
-	d := app.Delivery{Group: c.group, Topic: m.Topic, Partition: m.Partition, Offset: m.Offset}
-	log := slog.With("order_id", event.OrderId, "topic", m.Topic, "partition", m.Partition, "offset", m.Offset)
-	delay := 100 * time.Millisecond
-	for attempt := 1; invalid == nil && ctx.Err() == nil; attempt++ {
-		err := c.orders.ApplyPayment(ctx, d, event.OrderId, event.Status.IsSuccess)
-		if err == nil {
-			log.Info("payment result processed", "success", event.Status.IsSuccess, "reason", event.Status.Reason)
-			return
+func Shipments(orders *app.Service) bus.Handler {
+	return func(ctx context.Context, m kafka.Message) error {
+		var e logistic.Transition
+		if json.Unmarshal(m.Value, &e) != nil || !e.Valid() || e.To == logistic.Delivered {
+			return bus.Reject(domain.ErrInvalid)
 		}
-		if errors.Is(err, domain.ErrCancelledPayment) || (errors.Is(err, domain.ErrNotFound) && attempt >= 3) {
-			invalid = err
-			break
+		kind := logistic.StatusChanged
+		if e.Version == 1 {
+			kind = logistic.ShipmentCreated
 		}
-		log.Warn("retrying payment", "error", err)
-		pause(ctx, delay)
-		delay = min(2*delay, 5*time.Second)
-	}
-	if invalid == nil {
-		return
-	}
-	failed := kafka.Message{Key: m.Key, Value: m.Value, Headers: append([]kafka.Header(nil), m.Headers...)}
-	failed.Headers = append(failed.Headers, kafka.Header{Key: "source_topic", Value: []byte(m.Topic)}, kafka.Header{Key: "source_partition", Value: []byte(strconv.Itoa(m.Partition))}, kafka.Header{Key: "source_offset", Value: []byte(strconv.FormatInt(m.Offset, 10))}, kafka.Header{Key: "error", Value: []byte(invalid.Error())})
-	for ctx.Err() == nil {
-		if err := c.dlq.WriteMessages(ctx, failed); err == nil {
-			log.Warn("payment sent to DLQ", "error", invalid)
-			return
-		} else {
-			log.Error("DLQ write failed", "error", err)
+		if bus.Kind(m) != kind {
+			return bus.Reject(domain.ErrInvalid)
 		}
-		pause(ctx, time.Second)
-	}
-}
-
-func pause(ctx context.Context, delay time.Duration) {
-	timer := time.NewTimer(delay)
-	defer timer.Stop()
-	select {
-	case <-timer.C:
-	case <-ctx.Done():
+		err := orders.ApplyShipment(ctx, e)
+		if errors.Is(err, domain.ErrNotFound) || errors.Is(err, domain.ErrConflict) {
+			return bus.Reject(err)
+		}
+		return err
 	}
 }

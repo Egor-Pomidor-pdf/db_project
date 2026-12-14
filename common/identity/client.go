@@ -19,8 +19,8 @@ type Client struct {
 	http *http.Client
 }
 
-func New(base string) *Client {
-	return &Client{strings.TrimRight(base, "/"), &http.Client{Timeout: 4 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
+func New(base string, timeout time.Duration) *Client {
+	return &Client{strings.TrimRight(base, "/"), &http.Client{Timeout: timeout, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
 }
 
 func (c *Client) get(ctx context.Context, path, auth string) (*http.Response, error) {
@@ -59,13 +59,15 @@ func (c *Client) User(ctx context.Context, auth string) (uuid.UUID, error) {
 	return id, nil
 }
 
-func (c *Client) OwnsAddress(ctx context.Context, auth string, id uuid.UUID) (bool, error) {
+func (c *Client) HasPoint(ctx context.Context, auth string, id uuid.UUID) (bool, error) {
 	res, err := c.get(ctx, "/users/me/addresses", auth)
 	if err != nil {
 		return false, err
 	}
 	defer res.Body.Close()
-	var addresses []struct{ ID uuid.UUID }
+	var addresses []struct {
+		ID uuid.UUID `json:"pickup_point_id"`
+	}
 	if err = json.NewDecoder(res.Body).Decode(&addresses); err != nil {
 		return false, ErrUnavailable
 	}

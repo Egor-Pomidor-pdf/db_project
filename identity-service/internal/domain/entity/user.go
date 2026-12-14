@@ -19,23 +19,11 @@ type User struct {
 	CreatedAt    time.Time
 }
 
-type UserAddress struct {
-	ID        uuid.UUID
-	UserID    uuid.UUID
-	City      string
-	Address   string
-	IsDefault bool
-}
+type UserAddress struct{ ID, UserID, PickupPointID uuid.UUID }
 
 type ProfilePatch struct {
 	FirstName *string
 	LastName  *string
-}
-
-type AddressPatch struct {
-	City        *string
-	Address     *string
-	MakeDefault bool
 }
 
 var phonePattern = regexp.MustCompile(`^\+[1-9][0-9]{1,14}$`)

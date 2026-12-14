@@ -4,5 +4,6 @@ use (
 	./analytic-service
 	./common
 	./identity-service
+	./logistic-gateway
 	./order-service
 )

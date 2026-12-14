@@ -1,0 +1,12 @@
+http:
+  routers:
+    logistics:
+      rule: "Host(`localhost`) && PathPrefix(`/logistics/`)"
+      entryPoints: [web]
+      middlewares: [api-rate-limit]
+      service: logistics
+  services:
+    logistics:
+      loadBalancer:
+        servers:
+          - url: http://logistic-gateway:8084

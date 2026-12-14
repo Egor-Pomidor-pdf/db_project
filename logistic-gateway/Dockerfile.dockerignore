@@ -1,0 +1,6 @@
+**
+!common/
+!common/**
+!logistic-gateway/
+!logistic-gateway/**
+**/.env*

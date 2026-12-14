@@ -8,7 +8,7 @@
 
 ## События
 
-Контракты описаны в [common/events/analytic](../common/events/analytic/event.go). Оба сервиса сохраняют готовое сообщение в PostgreSQL outbox в транзакции с изменением данных. Топик по умолчанию — `analytic.event`.
+Контракты описаны в [common/events/analytic](../common/events/analytic/event.go). После успешной записи в БД оба сервиса передают событие асинхронному producer через ограниченную очередь в памяти. При сбое или переполнении событие может потеряться. Топик по умолчанию — `analytic.event`.
 
 | Событие | Условие публикации | Ключ Kafka | Таблица ClickHouse |
 |---|---|---|---|
@@ -17,7 +17,7 @@
 
 В обоих событиях есть `event_id`, `event_type`, `service`, `user_id` и `timestamp`. У оплаченного заказа `timestamp` соответствует времени оплаты. В `payload` передаются `order_id`, `amount_kopecks` и `created_at` заказа. Событие `order.created` остаётся в `orders.events` для других потребителей.
 
-В Compose для всех сервисов можно экспортировать `ANALYTIC_TOPIC`. При запуске без Compose используйте `ANALYTIC_TOPIC` у отправителей и `KAFKA_TOPIC` у Analytics. Укажите доступные брокеры в `KAFKA_BROKERS`. Если автосоздание топиков выключено, создайте топик заранее.
+Настройки чтения и накопления пакетов находятся в разделах `kafka` и `batcher` файла [config/config.yaml](config/config.yaml). В Kubernetes их переопределяет [ConfigMap](../k8s/analytic-service/configmap.yaml). В Compose для всех сервисов можно экспортировать `ANALYTIC_TOPIC`. При запуске без Compose используйте `ANALYTIC_TOPIC` у отправителей и `KAFKA_TOPIC` у Analytics. Укажите доступные брокеры в `KAFKA_BROKERS`. Если автосоздание топиков выключено, создайте топик заранее.
 
 ## Доставка и проверка
 

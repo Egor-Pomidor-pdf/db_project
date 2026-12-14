@@ -8,8 +8,9 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_DATABASE: identity_service
       REDIS_ADDR: redis:6379
+      LOGISTICS_URL: http://logistic-gateway:8084
       KAFKA_BROKERS: kafka:9092
-      ANALYTIC_TOPIC: ${ANALYTIC_TOPIC:-analytic.event}
+      ANALYTIC_TOPIC:
     depends_on:
       postgres:
         condition: service_healthy
@@ -26,7 +27,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: identity_service
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - identity_pg_v2:/var/lib/postgresql/data
       - ./internal/infrastructure/migrations/schema.sql:/docker-entrypoint-initdb.d/001-schema.sql:ro,z
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d identity_service"]
@@ -49,7 +50,7 @@ services:
       - identity-network
 
 volumes:
-  postgres_data:
+  identity_pg_v2:
   redis_data:
 
 networks:

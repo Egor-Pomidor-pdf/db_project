@@ -6,14 +6,12 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
-	"sync"
 	"syscall"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/meindokuse/cloud-drive/common/events/analytic"
-	"github.com/meindokuse/cloud-drive/common/outbox"
+	"github.com/meindokuse/cloud-drive/common/analytics"
 	"github.com/meindokuse/cloud-drive/identity-service/config"
 	authservice "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth"
 	"github.com/meindokuse/cloud-drive/identity-service/internal/infrastructure/storage"
@@ -26,6 +24,7 @@ import (
 type App struct {
 	cfg *config.Config
 
+	events *analytics.Producer
 	pool   *pgxpool.Pool
 	rdb    *redis.Client
 	jwt    *jwt.Manager
@@ -51,14 +50,7 @@ func (a *App) Run(ctx context.Context) {
 		os.Exit(1)
 	}
 
-	publisherCtx, stopPublisher := context.WithCancel(ctx)
-	var publisher sync.WaitGroup
-	publisher.Go(func() {
-		outbox.RunPublisher(publisherCtx, a.pool, a.cfg.Kafka.Brokers, "user", map[string]string{
-			analytic.UserRegistered: a.cfg.Kafka.AnalyticTopic,
-		})
-	})
-
+	a.events.Start()
 	go func() {
 		slog.InfoContext(ctx, "identity-service starting", "http_addr", a.cfg.Server.HTTPAddr)
 		if err := a.httpServer.ListenAndServe(); err != nil && err != http.ErrServerClosed {
@@ -81,8 +73,7 @@ func (a *App) Run(ctx context.Context) {
 		slog.ErrorContext(ctx, "http shutdown error", "error", err)
 	}
 
-	stopPublisher()
-	publisher.Wait()
+	a.events.Close()
 	c := closer.New(a.cfg.Graceful.Timeout)
 	c.Add(func(_ context.Context) error {
 		a.pool.Close()

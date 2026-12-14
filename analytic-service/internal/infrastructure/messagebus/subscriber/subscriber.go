@@ -11,6 +11,7 @@ import (
 
 	"github.com/meindokuse/cloud-drive/analytic-service/config"
 	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/ingest_event"
+	"github.com/meindokuse/cloud-drive/common/bus"
 )
 
 type reader interface {
@@ -31,49 +32,18 @@ type Consumer struct {
 }
 
 func NewConsumer(cfg config.KafkaConfig, batcher config.BatcherConfig, ingester EventIngester) *Consumer {
-	if batcher.Size <= 0 {
-		batcher.Size = 500
-	}
-	if batcher.FlushInterval <= 0 {
-		batcher.FlushInterval = 5 * time.Second
-	}
 	return &Consumer{
 		kafkaConfig: cfg, ingester: ingester, batcher: batcher,
 	}
 }
 
-// A group joining before topic creation can receive an empty assignment.
-// Wait for metadata before joining, even when the producer starts later.
-func (c *Consumer) waitForTopic(ctx context.Context) bool {
-	cfg := c.kafkaConfig
-	for ctx.Err() == nil {
-		for _, broker := range cfg.Brokers {
-			timeout, cancel := context.WithTimeout(ctx, 3*time.Second)
-			partitions, err := kafka.LookupPartitions(timeout, "tcp", broker, cfg.Topic)
-			cancel()
-			if err == nil && len(partitions) > 0 {
-				return true
-			}
-			if ctx.Err() != nil {
-				return false
-			}
-			slog.WarnContext(ctx, "waiting for Kafka topic", "topic", cfg.Topic, "broker", broker, "error", err)
-		}
-		wait(ctx)
-	}
-	return false
-}
-
 func (c *Consumer) Start(ctx context.Context) {
-	if !c.waitForTopic(ctx) {
+	cfg := c.kafkaConfig
+	r := bus.OpenReader(ctx, cfg.Brokers, cfg.Reader, cfg.Topic, cfg.GroupID)
+	if r == nil {
 		return
 	}
-	cfg := c.kafkaConfig
-	c.reader = kafka.NewReader(kafka.ReaderConfig{
-		Brokers: cfg.Brokers, Topic: cfg.Topic, GroupID: cfg.GroupID,
-		StartOffset: kafka.FirstOffset, MaxWait: cfg.MaxWait, CommitInterval: 0,
-		WatchPartitionChanges: true,
-	})
+	c.reader = r
 	slog.InfoContext(ctx, "analytics consumer started", "topic", cfg.Topic, "group", cfg.GroupID)
 	defer c.reader.Close()
 	for ctx.Err() == nil {
@@ -81,7 +51,7 @@ func (c *Consumer) Start(ctx context.Context) {
 		if err != nil && ctx.Err() == nil {
 			slog.WarnContext(ctx, "Kafka fetch failed", "error", err)
 			if len(messages) == 0 {
-				wait(ctx)
+				c.wait(ctx)
 				continue
 			}
 		}
@@ -130,7 +100,7 @@ func (c *Consumer) process(ctx context.Context, messages []kafka.Message) {
 	for ctx.Err() == nil {
 		if err := c.ingester.ExecuteBatch(ctx, batch); err != nil {
 			slog.ErrorContext(ctx, "analytics insert failed", "error", err)
-			wait(ctx)
+			c.wait(ctx)
 			continue
 		}
 		break
@@ -138,16 +108,16 @@ func (c *Consumer) process(ctx context.Context, messages []kafka.Message) {
 	for ctx.Err() == nil {
 		if err := c.reader.CommitMessages(ctx, messages...); err != nil {
 			slog.ErrorContext(ctx, "Kafka commit failed", "error", err)
-			wait(ctx)
+			c.wait(ctx)
 			continue
 		}
 		return
 	}
 }
 
-func wait(ctx context.Context) {
+func (c *Consumer) wait(ctx context.Context) {
 	select {
 	case <-ctx.Done():
-	case <-time.After(time.Second):
+	case <-time.After(c.kafkaConfig.RetryDelay):
 	}
 }

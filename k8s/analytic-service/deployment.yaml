@@ -1,0 +1,39 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: analytic-service
+  namespace: friend-net
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: analytic-service
+  template:
+    metadata:
+      labels:
+        app: analytic-service
+    spec:
+      containers:
+        - name: analytic-service
+          image: analytic-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8082
+          envFrom:
+            - configMapRef:
+                name: analytic-service-config
+          env:
+            - name: CLICKHOUSE_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: analytic-service-secrets
+                  key: CLICKHOUSE_USERNAME
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: analytic-service-secrets
+                  key: CLICKHOUSE_PASSWORD
+          readinessProbe:
+            tcpSocket:
+              port: 8082

@@ -1,0 +1,59 @@
+server:
+  httpAddr: ":8083"
+  readHeaderTimeout: 5s
+  shutdownTimeout: 15s
+
+databaseURL: postgres://postgres@localhost:5432/orders?sslmode=disable
+identityURL: http://localhost
+identityTimeout: 4s
+logisticsURL: http://localhost:8084
+logisticsTimeout: 3s
+productTimeout: 3s
+warehouseID: 10000000-0000-4000-8000-000000000001
+
+kafka:
+  brokers: ["localhost:9092"]
+  orderTopic: orders.events
+  fulfillmentTopic: orders.fulfillment
+  payments:
+    topic: payments.events
+    group: order-service-payments-v1
+    lookupAttempts: 3
+  logistics:
+    topic: logistics.events
+    group: orders-logistics-v1
+  analytics:
+    topic: analytic.event
+    queueSize: 1024
+    requiredAcks: -1
+    autoCreate: true
+    maxAttempts: 3
+    writeTimeout: 3s
+    readTimeout: 3s
+    batchTimeout: 5ms
+    closeTimeout: 5s
+  outbox:
+    batchSize: 100
+    flushInterval: 250ms
+    pollInterval: 50ms
+    publishTimeout: 15s
+    reconnectDelay: 2s
+    retryDelay: 1s
+    requiredAcks: -1
+    idempotent: true
+    maxOpenRequests: 1
+    retries: 2
+    metadataRetries: 1
+    flushFrequency: 5ms
+    dialTimeout: 2s
+    writeTimeout: 3s
+    readTimeout: 3s
+  consumer:
+    maxWait: 1s
+    lookupTimeout: 3s
+    retryDelay: 1s
+    watchPartitions: true
+    initialBackoff: 100ms
+    maxBackoff: 3s
+    dlqRequiredAcks: -1
+    autoCreateDLQ: true

@@ -1,13 +1,17 @@
 package config
 
 import (
+	_ "embed"
 	"log"
-	"os"
 	"sync"
 	"time"
 
-	"github.com/ilyakaznacheev/cleanenv"
+	"github.com/meindokuse/cloud-drive/common/configfile"
+	"github.com/meindokuse/cloud-drive/common/kafkaconfig"
 )
+
+//go:embed config.yaml
+var defaults []byte
 
 var (
 	instance *Config
@@ -17,17 +21,18 @@ var (
 func Instance() *Config {
 	once.Do(func() {
 		instance = &Config{}
-		configPath := os.Getenv("CONFIG_PATH")
-		if configPath == "" {
-			configPath = "config/config.yaml"
+		if err := configfile.Load(defaults, instance); err != nil {
+			log.Fatalf("config error: %s", err)
 		}
-		if _, err := os.Stat(configPath); err == nil {
-			if err := cleanenv.ReadConfig(configPath, instance); err != nil {
-				log.Fatalf("read config file %s: %s", configPath, err)
+		if instance.Kafka.Enabled {
+			if err := instance.Kafka.Connection.Validate(); err != nil {
+				log.Fatal(err)
 			}
-		} else {
-			if err := cleanenv.ReadEnv(instance); err != nil {
-				log.Fatalf("read env: %s", err)
+			if err := instance.Kafka.Reader.Validate(); err != nil {
+				log.Fatal(err)
+			}
+			if instance.Kafka.Topic == "" || instance.Kafka.GroupID == "" || instance.Batcher.Size <= 0 || instance.Batcher.FlushInterval <= 0 {
+				log.Fatal("invalid analytics subscription or batch settings")
 			}
 		}
 	})
@@ -35,40 +40,40 @@ func Instance() *Config {
 }
 
 type ServerConfig struct {
-	HTTPAddr string `yaml:"httpAddr" env:"HTTP_ADDR" env-default:":8082"`
+	HTTPAddr string `yaml:"httpAddr" env:"HTTP_ADDR"`
 }
 
 type ClickHouseConfig struct {
-	Addrs    []string      `yaml:"addrs" env:"CLICKHOUSE_ADDRS" env-default:"localhost:9000" env-separator:","`
-	Database string        `yaml:"database" env:"CLICKHOUSE_DATABASE" env-default:"analytics"`
-	Username string        `yaml:"username" env:"CLICKHOUSE_USERNAME" env-default:"default"`
-	Password string        `yaml:"password" env:"CLICKHOUSE_PASSWORD" env-default:""`
-	Timeout  time.Duration `yaml:"timeout" env:"CLICKHOUSE_TIMEOUT" env-default:"10s"`
+	Addrs    []string      `yaml:"addrs" env:"CLICKHOUSE_ADDRS" env-separator:","`
+	Database string        `yaml:"database" env:"CLICKHOUSE_DATABASE"`
+	Username string        `yaml:"username" env:"CLICKHOUSE_USERNAME"`
+	Password string        `yaml:"password" env:"CLICKHOUSE_PASSWORD"`
+	Timeout  time.Duration `yaml:"timeout" env:"CLICKHOUSE_TIMEOUT"`
 }
 
 type KafkaConfig struct {
-	Brokers []string      `yaml:"brokers" env:"KAFKA_BROKERS" env-default:"localhost:9092" env-separator:","`
-	Topic   string        `yaml:"topic" env:"KAFKA_TOPIC" env-default:"analytic.event"`
-	GroupID string        `yaml:"groupId" env:"KAFKA_GROUP_ID" env-default:"analytic-service"`
-	Enabled bool          `yaml:"enabled" env:"KAFKA_ENABLED" env-default:"true"`
-	MaxWait time.Duration `yaml:"maxWait" env:"KAFKA_MAX_WAIT" env-default:"500ms"`
+	kafkaconfig.Connection `yaml:",inline"`
+	kafkaconfig.Reader     `yaml:",inline"`
+	Topic                  string `yaml:"topic" env:"KAFKA_TOPIC,ANALYTIC_TOPIC"`
+	GroupID                string `yaml:"groupId" env:"KAFKA_GROUP_ID"`
+	Enabled                bool   `yaml:"enabled" env:"KAFKA_ENABLED"`
 }
 
 type BatcherConfig struct {
-	Size          int           `yaml:"size" env:"BATCHER_SIZE" env-default:"500"`
-	FlushInterval time.Duration `yaml:"flushInterval" env:"BATCHER_FLUSH_INTERVAL" env-default:"5s"`
+	Size          int           `yaml:"size" env:"BATCHER_SIZE"`
+	FlushInterval time.Duration `yaml:"flushInterval" env:"BATCHER_FLUSH_INTERVAL"`
 }
 
 type LoggerConfig struct {
-	Level string `yaml:"level" env:"LOG_LEVEL" env-default:"info"`
+	Level string `yaml:"level" env:"LOG_LEVEL"`
 }
 
 type GracefulConfig struct {
-	Timeout time.Duration `yaml:"timeout" env:"GRACEFUL_TIMEOUT" env-default:"15s"`
+	Timeout time.Duration `yaml:"timeout" env:"GRACEFUL_TIMEOUT"`
 }
 
 type Config struct {
-	Env        string           `yaml:"env" env:"APP_ENV" env-default:"local"`
+	Env        string           `yaml:"env" env:"APP_ENV"`
 	Server     ServerConfig     `yaml:"server"`
 	ClickHouse ClickHouseConfig `yaml:"clickhouse"`
 	Kafka      KafkaConfig      `yaml:"kafka"`

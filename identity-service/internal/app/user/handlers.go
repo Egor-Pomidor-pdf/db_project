@@ -7,6 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
+
+	"github.com/meindokuse/cloud-drive/common/pickup"
 	"github.com/meindokuse/cloud-drive/identity-service/internal/app/middleware"
 	users "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/user"
 	"github.com/meindokuse/cloud-drive/identity-service/internal/domain/entity"
@@ -24,7 +26,6 @@ func (h *Handler) Routes(router *gin.RouterGroup) {
 	router.PATCH("/me/profile", h.updateProfile)
 	router.GET("/me/addresses", h.listAddresses)
 	router.POST("/me/addresses", h.addAddress)
-	router.PATCH("/me/addresses/:id", h.updateAddress)
 	router.DELETE("/me/addresses/:id", h.deleteAddress)
 }
 
@@ -38,10 +39,8 @@ type profileResponse struct {
 }
 
 type addressResponse struct {
-	ID        uuid.UUID `json:"id"`
-	City      string    `json:"city"`
-	Address   string    `json:"address"`
-	IsDefault bool      `json:"is_default"`
+	ID            uuid.UUID `json:"id"`
+	PickupPointID uuid.UUID `json:"pickup_point_id"`
 }
 
 func profileDTO(user *entity.User) profileResponse {
@@ -49,7 +48,7 @@ func profileDTO(user *entity.User) profileResponse {
 }
 
 func addressDTO(address entity.UserAddress) addressResponse {
-	return addressResponse{ID: address.ID, City: address.City, Address: address.Address, IsDefault: address.IsDefault}
+	return addressResponse{ID: address.ID, PickupPointID: address.PickupPointID}
 }
 
 func userID(ctx *gin.Context) uuid.UUID {
@@ -107,46 +106,17 @@ func (h *Handler) listAddresses(ctx *gin.Context) {
 
 func (h *Handler) addAddress(ctx *gin.Context) {
 	var request struct {
-		City      string `json:"city"`
-		Address   string `json:"address"`
-		IsDefault bool   `json:"is_default"`
+		PickupPointID uuid.UUID `json:"pickup_point_id"`
 	}
 	if !bind(ctx, &request) {
 		return
 	}
-	address, err := h.service.AddAddress(ctx.Request.Context(), userID(ctx), request.City, request.Address, request.IsDefault)
+	address, err := h.service.AddAddress(ctx.Request.Context(), userID(ctx), request.PickupPointID)
 	if err != nil {
 		respondError(ctx, err)
 		return
 	}
 	ctx.JSON(http.StatusCreated, addressDTO(*address))
-}
-
-func (h *Handler) updateAddress(ctx *gin.Context) {
-	id, ok := addressID(ctx)
-	if !ok {
-		return
-	}
-	var request struct {
-		City      *string `json:"city"`
-		Address   *string `json:"address"`
-		IsDefault *bool   `json:"is_default"`
-	}
-	if !bind(ctx, &request) {
-		return
-	}
-	if request.IsDefault != nil && !*request.IsDefault {
-		ctx.JSON(http.StatusBadRequest, gin.H{"error": "select another address to change the default"})
-		return
-	}
-	address, err := h.service.UpdateAddress(ctx.Request.Context(), userID(ctx), id, entity.AddressPatch{
-		City: request.City, Address: request.Address, MakeDefault: request.IsDefault != nil,
-	})
-	if err != nil {
-		respondError(ctx, err)
-		return
-	}
-	ctx.JSON(http.StatusOK, addressDTO(*address))
 }
 
 func (h *Handler) deleteAddress(ctx *gin.Context) {
@@ -172,6 +142,12 @@ func bind(ctx *gin.Context, request any) bool {
 func respondError(ctx *gin.Context, err error) {
 	status := http.StatusInternalServerError
 	message := http.StatusText(status)
+	if errors.Is(err, pickup.ErrInactive) {
+		status, message = 422, err.Error()
+	}
+	if errors.Is(err, pickup.ErrUnavailable) {
+		status, message = 503, err.Error()
+	}
 	var typed *terror.Error
 	if errors.As(err, &typed) {
 		switch typed.Type {
