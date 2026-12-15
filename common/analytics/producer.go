@@ -10,8 +10,8 @@ import (
 
 	"github.com/segmentio/kafka-go"
 
-	"github.com/meindokuse/cloud-drive/common/events/analytic"
-	"github.com/meindokuse/cloud-drive/common/kafkaconfig"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/analytic"
+	"github.com/Egor-Pomidor-pdf/db_project/common/kafkaconfig"
 )
 
 // Producer bounds memory even when all brokers are offline.

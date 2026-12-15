@@ -1,9 +1,9 @@
 package storage
 
 import (
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/infrastructure/storage/session"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/infrastructure/storage/user"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/infrastructure/storage/session"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/infrastructure/storage/user"
 	"github.com/redis/go-redis/v9"
 )
 

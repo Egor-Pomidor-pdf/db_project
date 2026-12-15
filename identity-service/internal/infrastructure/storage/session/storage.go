@@ -6,8 +6,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/meindokuse/cloud-drive/identity-service/internal/domain/entity"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/terror"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/domain/entity"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/terror"
 	"github.com/redis/go-redis/v9"
 )
 

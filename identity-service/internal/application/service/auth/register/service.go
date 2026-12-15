@@ -7,10 +7,10 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/common/events/analytic"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/domain/entity"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/pass"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/terror"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/analytic"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/domain/entity"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/pass"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/terror"
 )
 
 type UserCreator interface {

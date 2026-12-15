@@ -8,7 +8,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/order-service/internal/domain"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/domain"
 )
 
 type quoteFunc func(context.Context, []int64) (map[int64]domain.Quote, error)

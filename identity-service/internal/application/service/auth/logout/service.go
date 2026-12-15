@@ -3,7 +3,7 @@ package logout
 import (
 	"context"
 
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/jwt"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/jwt"
 )
 
 type SessionManager interface {

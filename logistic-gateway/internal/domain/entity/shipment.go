@@ -1,22 +1,13 @@
-package domain
+package entity
 
 import (
-	"errors"
 	"time"
 
 	"github.com/google/uuid"
 
-	l "github.com/meindokuse/cloud-drive/common/events/logistic"
-	"github.com/meindokuse/cloud-drive/common/events/order"
-)
-
-var (
-	Invalid     = errors.New("invalid request")
-	NotFound    = errors.New("not found")
-	Forbidden   = errors.New("wrong location")
-	Conflict    = errors.New("conflicting operation")
-	InvalidCode = errors.New("invalid or expired pickup code")
-	Limited     = errors.New("rate limit exceeded")
+	l "github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/order"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/domain"
 )
 
 const Handover = "HANDOVER"
@@ -39,14 +30,6 @@ type Shipment struct {
 	Items     []order.FulfillmentItem `json:"items,omitempty"`
 }
 
-type Point struct {
-	ID      uuid.UUID `json:"id"`
-	City    string    `json:"city"`
-	Address string    `json:"address"`
-	Hours   string    `json:"work_hours"`
-	Active  bool      `json:"is_active"`
-}
-
 type Track struct {
 	Operation string    `json:"operation"`
 	Status    string    `json:"status"`
@@ -55,14 +38,14 @@ type Track struct {
 	Version   int64     `json:"version"`
 }
 
-func Validate(f order.Fulfillment) error {
+func ValidateFulfillment(f order.Fulfillment) error {
 	if f.EventID == uuid.Nil || f.OrderID == uuid.Nil || f.UserID == uuid.Nil || f.WarehouseID == uuid.Nil || f.PickupPointID == uuid.Nil || len(f.Items) == 0 || f.OccurredAt.IsZero() {
-		return Invalid
+		return domain.Invalid
 	}
 	seen := map[uuid.UUID]bool{}
 	for _, i := range f.Items {
 		if i.OrderItemID == uuid.Nil || seen[i.OrderItemID] || i.Article == uuid.Nil || i.Quantity <= 0 || i.VariantID <= 0 {
-			return Invalid
+			return domain.Invalid
 		}
 		seen[i.OrderItemID] = true
 	}
@@ -83,17 +66,17 @@ var operations = map[string]struct {
 func (s Shipment) Next(location uuid.UUID, operation string) (l.Transition, error) {
 	op, ok := operations[operation]
 	if !ok {
-		return l.Transition{}, Invalid
+		return l.Transition{}, domain.Invalid
 	}
 	expected := s.Warehouse
 	if op.atPoint {
 		expected = s.Point
 	}
 	if location != expected {
-		return l.Transition{}, Forbidden
+		return l.Transition{}, domain.Forbidden
 	}
 	if s.Status != op.from {
-		return l.Transition{}, Conflict
+		return l.Transition{}, domain.Conflict
 	}
 	return s.Event(op.to), nil
 }

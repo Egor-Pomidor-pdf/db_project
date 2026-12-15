@@ -8,8 +8,8 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
 
-	analytic "github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/pkg/logger"
+	analytic "github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/pkg/logger"
 )
 
 type Implementation struct {

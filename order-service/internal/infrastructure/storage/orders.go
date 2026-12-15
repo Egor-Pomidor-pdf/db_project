@@ -11,12 +11,12 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/meindokuse/cloud-drive/common/events/analytic"
-	"github.com/meindokuse/cloud-drive/common/events/logistic"
-	events "github.com/meindokuse/cloud-drive/common/events/order"
-	"github.com/meindokuse/cloud-drive/common/outbox"
-	app "github.com/meindokuse/cloud-drive/order-service/internal/application/service/order"
-	"github.com/meindokuse/cloud-drive/order-service/internal/domain"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/analytic"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
+	events "github.com/Egor-Pomidor-pdf/db_project/common/events/order"
+	"github.com/Egor-Pomidor-pdf/db_project/common/outbox"
+	app "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/application/service/order"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/domain"
 )
 
 //go:embed schema.sql

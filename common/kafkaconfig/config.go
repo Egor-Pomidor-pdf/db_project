@@ -100,6 +100,11 @@ func (c Reader) Validate() error {
 }
 
 type Consumer struct {
+	WorkersCount    int `yaml:"workersCount" env:"KAFKA_WORKERS_COUNT"`
+	WorkerQueueSize int `yaml:"workerQueueSize" env:"KAFKA_WORKER_QUEUE_SIZE"`
+	MaxInFlight     int `yaml:"maxInFlight" env:"KAFKA_MAX_IN_FLIGHT"`
+	MaxRetries      int `yaml:"maxRetries" env:"KAFKA_MAX_RETRIES"`
+	MaxDLQRetries   int `yaml:"maxDlqRetries" env:"KAFKA_MAX_DLQ_RETRIES"`
 	Reader          `yaml:",inline"`
 	InitialBackoff  time.Duration `yaml:"initialBackoff" env:"KAFKA_INITIAL_BACKOFF"`
 	MaxBackoff      time.Duration `yaml:"maxBackoff" env:"KAFKA_MAX_BACKOFF"`
@@ -108,6 +113,12 @@ type Consumer struct {
 }
 
 func (c Consumer) Validate() error {
+	if c.WorkersCount <= 0 || c.WorkerQueueSize <= 0 || c.MaxInFlight <= 0 {
+		return errors.New("kafka.consumer workersCount, workerQueueSize and maxInFlight must be positive")
+	}
+	if c.MaxRetries <= 0 || c.MaxDLQRetries <= 0 {
+		return errors.New("kafka.consumer maxRetries and maxDlqRetries must be positive")
+	}
 	if c.DLQRequiredAcks != 1 && c.DLQRequiredAcks != -1 {
 		return errors.New("DLQ requires broker acknowledgements (1 or -1)")
 	}

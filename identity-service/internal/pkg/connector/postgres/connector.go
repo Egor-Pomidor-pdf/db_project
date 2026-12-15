@@ -7,7 +7,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/meindokuse/cloud-drive/identity-service/config"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/config"
 )
 
 // NewPool creates a new PostgreSQL connection pool

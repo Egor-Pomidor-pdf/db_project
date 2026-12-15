@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/meindokuse/cloud-drive/order-service/config"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/config"
 )
 
 func TestRoutesBeforeStartup(t *testing.T) {

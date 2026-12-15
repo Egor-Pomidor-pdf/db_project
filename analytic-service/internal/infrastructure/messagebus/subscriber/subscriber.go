@@ -9,9 +9,9 @@ import (
 
 	"github.com/segmentio/kafka-go"
 
-	"github.com/meindokuse/cloud-drive/analytic-service/config"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/ingest_event"
-	"github.com/meindokuse/cloud-drive/common/bus"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/config"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/ingest_event"
+	"github.com/Egor-Pomidor-pdf/db_project/common/bus"
 )
 
 type reader interface {

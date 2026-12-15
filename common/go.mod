@@ -1,4 +1,4 @@
-module github.com/meindokuse/cloud-drive/common
+module github.com/Egor-Pomidor-pdf/db_project/common
 
 go 1.25.0
 

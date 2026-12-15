@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/logger"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/logger"
 )
 
 func Logging() gin.HandlerFunc {

@@ -6,7 +6,7 @@ import (
 
 	"github.com/redis/go-redis/v9"
 
-	"github.com/meindokuse/cloud-drive/identity-service/config"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/config"
 )
 
 // NewClient creates a new Redis client

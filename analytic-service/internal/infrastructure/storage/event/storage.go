@@ -10,12 +10,12 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/get_stats"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/ingest_event"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/list_events"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/domain/entity"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/infrastructure/storage/event/dao"
-	"github.com/meindokuse/cloud-drive/common/events/analytic"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/get_stats"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/ingest_event"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/list_events"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/domain/entity"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/infrastructure/storage/event/dao"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/analytic"
 )
 
 const createTableSQL = `

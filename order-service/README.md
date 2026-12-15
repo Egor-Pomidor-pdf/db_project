@@ -10,7 +10,7 @@
 
 - `kafka.outbox.batchSize` и `flushInterval` задают предел пачки и время накопления. `flushFrequency` управляет внутренним буфером Sarama.
 - `kafka.payments` и `kafka.logistics` задают подписки. По умолчанию DLQ получает имя `<topic>.dlq`. Для отдельного топика укажите `dlq` в подписке или задайте `PAYMENT_DLQ` и `LOGISTICS_DLQ`.
-- `kafka.consumer` управляет чтением и повторами. `kafka.analytics` задаёт очередь и параметры асинхронной отправки.
+- `kafka.consumer` задаёт [размер пула, очередей и число попыток](../docs/order/order-v2-logistic-gateway-plan.md#пул-воркеров-и-ручной-commit) отдельно для каждой подписки. `kafka.analytics` задаёт очередь и параметры асинхронной отправки.
 
 ## Создание и чтение
 
@@ -36,7 +36,7 @@ Order сохраняет заказ и снимок `common/events/order.OrderCr
 {"OrderId":"00000000-0000-4000-8000-000000000001","Status":{"IsSuccess":true,"Reason":""}}
 ```
 
-Успех переводит CREATED в PAID, отказ оставляет возможность повторить оплату. Битые события направляются в `payments.events.dlq` с исходными байтами и координатами сообщения. Offset подтверждается после commit PostgreSQL или подтверждённой публикации в DLQ. Имена задаются через `ORDER_TOPIC`, `PAYMENT_TOPIC`, `PAYMENT_GROUP`, `PAYMENT_DLQ`. При отключённом автосоздании топиков создать их перед запуском. Для диагностики использовать логи сервиса, Kafka consumer lag для этой группы и строки outbox с `published_at IS NULL`.
+Успех переводит CREATED в PAID, отказ оставляет возможность повторить оплату. Воркеры обрабатывают платежи одного заказа последовательно по `OrderId`. Для нескольких реплик передавайте UUID заказа в Kafka key. Битые события и сообщения, исчерпавшие попытки обработки, направляются в `payments.events.dlq` с исходными байтами и координатами сообщения. Offset подтверждается после commit PostgreSQL или подтверждённой публикации в DLQ. Имена задаются через `ORDER_TOPIC`, `PAYMENT_TOPIC`, `PAYMENT_GROUP`, `PAYMENT_DLQ`. При отключённом автосоздании топиков создать их перед запуском. Для диагностики использовать логи сервиса, Kafka consumer lag для этой группы и строки outbox с `published_at IS NULL`.
 
 Первый переход `CREATED → PAID` создаёт задание `order.fulfillment.requested` в outbox для `orders.fulfillment`. Событие `order.paid` уходит в Analytics через асинхронный producer после commit. События `logistics.events` обновляют состояние до `READY_FOR_PICKUP`. Выдачу подтверждает Logistics через внутренний HTTP API. См. [маршрут заказа](../docs/order/order-v2-logistic-gateway-plan.md).
 

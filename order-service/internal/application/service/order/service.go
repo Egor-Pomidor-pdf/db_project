@@ -8,9 +8,9 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/common/events/analytic"
-	"github.com/meindokuse/cloud-drive/common/events/logistic"
-	"github.com/meindokuse/cloud-drive/order-service/internal/domain"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/analytic"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/domain"
 )
 
 var ErrProductUnavailable = errors.New("product service unavailable")

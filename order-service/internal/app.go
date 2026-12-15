@@ -7,15 +7,15 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/meindokuse/cloud-drive/common/analytics"
-	"github.com/meindokuse/cloud-drive/common/bus"
-	"github.com/meindokuse/cloud-drive/common/httpserver"
-	"github.com/meindokuse/cloud-drive/common/identity"
-	"github.com/meindokuse/cloud-drive/common/outbox"
-	"github.com/meindokuse/cloud-drive/common/pickup"
-	"github.com/meindokuse/cloud-drive/order-service/config"
-	orderservice "github.com/meindokuse/cloud-drive/order-service/internal/application/service/order"
-	"github.com/meindokuse/cloud-drive/order-service/internal/infrastructure/storage"
+	"github.com/Egor-Pomidor-pdf/db_project/common/analytics"
+	"github.com/Egor-Pomidor-pdf/db_project/common/bus"
+	"github.com/Egor-Pomidor-pdf/db_project/common/httpserver"
+	"github.com/Egor-Pomidor-pdf/db_project/common/identity"
+	"github.com/Egor-Pomidor-pdf/db_project/common/outbox"
+	"github.com/Egor-Pomidor-pdf/db_project/common/pickup"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/config"
+	orderservice "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/application/service/order"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/infrastructure/storage"
 )
 
 type App struct {

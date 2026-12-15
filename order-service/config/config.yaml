@@ -49,6 +49,11 @@ kafka:
     writeTimeout: 3s
     readTimeout: 3s
   consumer:
+    workersCount: 16
+    workerQueueSize: 64
+    maxInFlight: 1024
+    maxRetries: 3
+    maxDlqRetries: 3
     maxWait: 1s
     lookupTimeout: 3s
     retryDelay: 1s

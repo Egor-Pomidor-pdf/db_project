@@ -7,8 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/meindokuse/cloud-drive/order-service/config"
-	"github.com/meindokuse/cloud-drive/order-service/internal"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/config"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal"
 )
 
 func main() {

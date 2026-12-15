@@ -6,7 +6,7 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	eventstorage "github.com/meindokuse/cloud-drive/analytic-service/internal/infrastructure/storage/event"
+	eventstorage "github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/infrastructure/storage/event"
 )
 
 type Registry struct {

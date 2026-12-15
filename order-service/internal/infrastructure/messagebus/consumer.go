@@ -10,14 +10,23 @@ import (
 	"github.com/google/uuid"
 	"github.com/segmentio/kafka-go"
 
-	"github.com/meindokuse/cloud-drive/common/bus"
-	"github.com/meindokuse/cloud-drive/common/events/logistic"
-	"github.com/meindokuse/cloud-drive/common/events/payment"
-	"github.com/meindokuse/cloud-drive/common/kafkaconfig"
-	"github.com/meindokuse/cloud-drive/order-service/config"
-	app "github.com/meindokuse/cloud-drive/order-service/internal/application/service/order"
-	"github.com/meindokuse/cloud-drive/order-service/internal/domain"
+	"github.com/Egor-Pomidor-pdf/db_project/common/bus"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/payment"
+	"github.com/Egor-Pomidor-pdf/db_project/common/kafkaconfig"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/config"
+	app "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/application/service/order"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/domain"
 )
+
+// Payment publishers can omit the Kafka key. Always route by the order in the payload.
+func PaymentKey(m kafka.Message) []byte {
+	var event struct{ OrderId uuid.UUID }
+	if json.Unmarshal(m.Value, &event) != nil || event.OrderId == uuid.Nil {
+		return m.Key
+	}
+	return event.OrderId[:]
+}
 
 func decodePayment(m kafka.Message) (payment.PaymentEvent, error) {
 	var event payment.PaymentEvent

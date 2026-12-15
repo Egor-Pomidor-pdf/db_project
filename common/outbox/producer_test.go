@@ -10,7 +10,7 @@ import (
 	"github.com/IBM/sarama"
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/common/kafkaconfig"
+	"github.com/Egor-Pomidor-pdf/db_project/common/kafkaconfig"
 )
 
 type sendFunc func([]*sarama.ProducerMessage) error

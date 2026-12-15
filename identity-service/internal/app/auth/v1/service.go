@@ -1,8 +1,8 @@
 package v1
 
 import (
-	"github.com/meindokuse/cloud-drive/identity-service/config"
-	authservice "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/config"
+	authservice "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth"
 )
 
 // Implementation handles HTTP requests for auth

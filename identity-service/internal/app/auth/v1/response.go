@@ -7,10 +7,10 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	authlogin "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/login"
-	authrefresh "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/refresh"
+	authlogin "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/login"
+	authrefresh "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/refresh"
 
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/terror"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/terror"
 )
 
 func (i *Implementation) respondWithTokenPairFromLogin(ctx *gin.Context, statusCode int, result *authlogin.Result) {

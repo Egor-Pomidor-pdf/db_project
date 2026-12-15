@@ -8,11 +8,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/common/pickup"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/app/middleware"
-	users "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/user"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/domain/entity"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/terror"
+	"github.com/Egor-Pomidor-pdf/db_project/common/pickup"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/app/middleware"
+	users "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/user"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/domain/entity"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/terror"
 )
 
 type Handler struct {

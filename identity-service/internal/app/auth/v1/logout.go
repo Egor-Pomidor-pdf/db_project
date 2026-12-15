@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/meindokuse/cloud-drive/identity-service/internal/app/middleware"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/app/middleware"
 )
 
 // Logout handles POST /auth/logout

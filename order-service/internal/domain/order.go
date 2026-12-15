@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/common/events/logistic"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
 )
 
 type Status string

@@ -1,11 +1,12 @@
-package domain
+package entity
 
 import (
 	"testing"
 
 	"github.com/google/uuid"
 
-	l "github.com/meindokuse/cloud-drive/common/events/logistic"
+	l "github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/domain"
 )
 
 func TestShipmentRoute(t *testing.T) {
@@ -15,7 +16,7 @@ func TestShipmentRoute(t *testing.T) {
 		if op == Handover || op == "RECEIVE_AT_PICKUP" {
 			loc = s.Point
 		}
-		if _, err := s.Next(uuid.New(), op); err != Forbidden {
+		if _, err := s.Next(uuid.New(), op); err != domain.Forbidden {
 			t.Fatal("foreign location allowed")
 		}
 		e, err := s.Next(loc, op)
@@ -23,7 +24,7 @@ func TestShipmentRoute(t *testing.T) {
 			t.Fatalf("%s: %+v %v", op, e, err)
 		}
 		s.Status, s.Version = e.To, e.Version
-		if _, err = s.Next(loc, op); err != Conflict {
+		if _, err = s.Next(loc, op); err != domain.Conflict {
 			t.Fatal("repeated scan advanced status")
 		}
 	}

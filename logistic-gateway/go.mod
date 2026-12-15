@@ -1,13 +1,13 @@
-module github.com/meindokuse/cloud-drive/logistic-gateway
+module github.com/Egor-Pomidor-pdf/db_project/logistic-gateway
 
 go 1.25.0
 
 require (
+	github.com/Egor-Pomidor-pdf/db_project/common v0.0.0
 	github.com/boombuler/barcode v1.0.2
 	github.com/gin-gonic/gin v1.12.0
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.7.6
-	github.com/meindokuse/cloud-drive/common v0.0.0
 	github.com/segmentio/kafka-go v0.4.51
 )
 
@@ -65,4 +65,4 @@ require (
 	olympos.io/encoding/edn v0.0.0-20201019073823-d3554ca0b0a3 // indirect
 )
 
-replace github.com/meindokuse/cloud-drive/common => ../common
+replace github.com/Egor-Pomidor-pdf/db_project/common => ../common

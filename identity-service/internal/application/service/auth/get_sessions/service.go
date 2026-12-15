@@ -4,7 +4,7 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/meindokuse/cloud-drive/identity-service/internal/domain/entity"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/domain/entity"
 )
 
 // SessionProvider interface for session operations

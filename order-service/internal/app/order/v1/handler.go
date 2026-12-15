@@ -9,11 +9,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/common/events/logistic"
-	"github.com/meindokuse/cloud-drive/common/identity"
-	"github.com/meindokuse/cloud-drive/common/pickup"
-	app "github.com/meindokuse/cloud-drive/order-service/internal/application/service/order"
-	"github.com/meindokuse/cloud-drive/order-service/internal/domain"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
+	"github.com/Egor-Pomidor-pdf/db_project/common/identity"
+	"github.com/Egor-Pomidor-pdf/db_project/common/pickup"
+	app "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/application/service/order"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/domain"
 )
 
 type Handler struct {

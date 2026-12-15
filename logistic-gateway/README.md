@@ -2,6 +2,21 @@
 
 Сервис создаёт отправление после оплаты, выдаёт этикетку, принимает сканы и подтверждает выдачу. Подробный [план и диаграммы](../docs/order/order-v2-logistic-gateway-plan.md) описывают границы Order, Identity и Logistics.
 
+## Структура сервиса
+
+| Слой в `internal/` | Справочник ПВЗ | Отправления |
+|---|---|---|
+| Модель | [entity/pickup.go](internal/domain/entity/pickup.go) | [entity/shipment.go](internal/domain/entity/shipment.go) |
+| HTTP | [app/pickup](internal/app/pickup) | [app/shipment](internal/app/shipment) |
+| Сценарии | [service/pickup](internal/application/service/pickup) | [service/shipment](internal/application/service/shipment) |
+| PostgreSQL | [storage/pickup](internal/infrastructure/storage/pickup) | [storage/shipment](internal/infrastructure/storage/shipment) |
+
+`pickup` обслуживает публичный каталог `/logistics/pickup-points`. Список содержит активные точки с фильтром по городу. Запрос по ID возвращает также признак `is_active`, который проверяют Identity и Order.
+
+`shipment` получает задание из Kafka и ведёт отправление от создания до выдачи. Покупатель обращается к `/logistics/orders/:id/*` с JWT. Оператор использует `/logistics/operator/*` с ключом своей локации. Одноразовый код относится к отправлению. Проверка кода и переход в `DELIVERED` выполняются в одной транзакции.
+
+[Реестр](internal/infrastructure/storage/registry.go) создаёт оба хранилища на одном пуле PostgreSQL. [Схема](internal/infrastructure/migrations/schema.sql) применяется до запуска обработчиков.
+
 ## Локальный запуск
 
 Из корня проекта подготовьте `identity-service/.env` по [инструкции Identity](../identity-service/README.md). Для Logistics скопируйте `logistic-gateway/.env.example` в `logistic-gateway/.env`. Сгенерируйте командой `openssl rand -hex 32` три разных значения.
@@ -13,7 +28,7 @@
 
 ## Конфигурация и запуск
 
-В [config/config.yaml](config/config.yaml) блок `kafka.fulfillment` задаёт подписку на оплаченные заказы, `kafka.consumer` отвечает за чтение и повторы, `kafka.outbox` управляет размером пачки и отправкой статусов. Для выдачи используется HTTP. Интервал повторных запросов задаёт `handoverRetryInterval`.
+В [config/config.yaml](config/config.yaml) блок `kafka.fulfillment` задаёт подписку на оплаченные заказы, `kafka.consumer` задаёт [настройки пула воркеров и повторов](../docs/order/order-v2-logistic-gateway-plan.md#пул-воркеров-и-ручной-commit), `kafka.outbox` управляет размером пачки и отправкой статусов. Для выдачи используется HTTP. Интервал повторных запросов задаёт `handoverRetryInterval`.
 
 `internal/init.go` собирает зависимости, `internal/app.go` запускает HTTP, обработчик заданий, publisher и повторы выдачи. Параметры из `CONFIG_PATH` дополняют базовый YAML. Переменные окружения из [ConfigMap](../k8s/logistic-gateway/configmap.yaml) и Secret имеют высший приоритет.
 

@@ -2,11 +2,11 @@ package introspect
 
 import (
 	"context"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/domain/entity"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/domain/entity"
 	"log/slog"
 
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/jwt"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/terror"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/jwt"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/terror"
 )
 
 // SessionChecker interface for session blacklist check

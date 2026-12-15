@@ -1,12 +1,12 @@
-module github.com/meindokuse/cloud-drive/analytic-service
+module github.com/Egor-Pomidor-pdf/db_project/analytic-service
 
 go 1.25.0
 
 require (
 	github.com/ClickHouse/clickhouse-go/v2 v2.30.0
+	github.com/Egor-Pomidor-pdf/db_project/common v0.0.0-00010101000000-000000000000
 	github.com/go-chi/chi/v5 v5.2.5
 	github.com/google/uuid v1.6.0
-	github.com/meindokuse/cloud-drive/common v0.0.0-00010101000000-000000000000
 	github.com/segmentio/kafka-go v0.4.51
 )
 
@@ -31,4 +31,4 @@ require (
 	olympos.io/encoding/edn v0.0.0-20201019073823-d3554ca0b0a3 // indirect
 )
 
-replace github.com/meindokuse/cloud-drive/common => ../common
+replace github.com/Egor-Pomidor-pdf/db_project/common => ../common

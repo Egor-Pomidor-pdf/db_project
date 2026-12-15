@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/meindokuse/cloud-drive/common/configfile"
+	"github.com/Egor-Pomidor-pdf/db_project/common/configfile"
 )
 
 func TestAnalyticsTopicOverrides(t *testing.T) {

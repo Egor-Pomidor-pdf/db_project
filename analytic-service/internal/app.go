@@ -10,11 +10,11 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/meindokuse/cloud-drive/analytic-service/config"
-	analytic "github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/infrastructure/messagebus"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/infrastructure/storage"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/pkg/logger"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/config"
+	analytic "github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/infrastructure/messagebus"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/infrastructure/storage"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/pkg/logger"
 )
 
 type App struct {

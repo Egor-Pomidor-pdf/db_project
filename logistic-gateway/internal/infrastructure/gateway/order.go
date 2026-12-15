@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"time"
 
-	l "github.com/meindokuse/cloud-drive/common/events/logistic"
+	l "github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
 )
 
 type Order struct {

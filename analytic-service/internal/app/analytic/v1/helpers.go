@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"net/http"
 
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/domain/entity"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/pkg/apperr"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/domain/entity"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/pkg/apperr"
 )
 
 type reqLogCtx struct{ errMsg string }

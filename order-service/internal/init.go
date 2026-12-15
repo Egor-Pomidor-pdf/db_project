@@ -8,17 +8,17 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/meindokuse/cloud-drive/common/analytics"
-	"github.com/meindokuse/cloud-drive/common/bus"
-	"github.com/meindokuse/cloud-drive/common/events/order"
-	"github.com/meindokuse/cloud-drive/common/identity"
-	"github.com/meindokuse/cloud-drive/common/outbox"
-	"github.com/meindokuse/cloud-drive/common/pickup"
-	v1 "github.com/meindokuse/cloud-drive/order-service/internal/app/order/v1"
-	orderservice "github.com/meindokuse/cloud-drive/order-service/internal/application/service/order"
-	"github.com/meindokuse/cloud-drive/order-service/internal/infrastructure/gateway/product"
-	"github.com/meindokuse/cloud-drive/order-service/internal/infrastructure/messagebus"
-	"github.com/meindokuse/cloud-drive/order-service/internal/infrastructure/storage"
+	"github.com/Egor-Pomidor-pdf/db_project/common/analytics"
+	"github.com/Egor-Pomidor-pdf/db_project/common/bus"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/order"
+	"github.com/Egor-Pomidor-pdf/db_project/common/identity"
+	"github.com/Egor-Pomidor-pdf/db_project/common/outbox"
+	"github.com/Egor-Pomidor-pdf/db_project/common/pickup"
+	v1 "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/app/order/v1"
+	orderservice "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/application/service/order"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/infrastructure/gateway/product"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/infrastructure/messagebus"
+	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/infrastructure/storage"
 )
 
 func (a *App) init(ctx context.Context) error {
@@ -78,7 +78,7 @@ func (a *App) initServices() {
 func (a *App) initConsumers() {
 	k := a.cfg.Kafka
 	a.payments = bus.NewConsumer(k.Brokers, k.Consumer, k.Payments.Subscription,
-		messagebus.Payments(a.orders, k.Payments, k.Consumer))
+		messagebus.Payments(a.orders, k.Payments, k.Consumer)).WithKey(messagebus.PaymentKey)
 	a.shipments = bus.NewConsumer(k.Brokers, k.Consumer, k.Logistics, messagebus.Shipments(a.orders))
 }
 

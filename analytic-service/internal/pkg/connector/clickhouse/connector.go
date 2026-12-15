@@ -8,7 +8,7 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
-	"github.com/meindokuse/cloud-drive/analytic-service/config"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/config"
 )
 
 func NewConn(ctx context.Context, cfg config.ClickHouseConfig) (driver.Conn, error) {

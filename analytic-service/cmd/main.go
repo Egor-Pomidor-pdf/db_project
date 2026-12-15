@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 
-	"github.com/meindokuse/cloud-drive/analytic-service/internal"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal"
 )
 
 func main() {

@@ -1,15 +1,15 @@
 package auth
 
 import (
-	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/get_sessions"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/introspect"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/login"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/logout"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/refresh"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/register"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/revoke_session"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/jwt"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/pass"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/get_sessions"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/introspect"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/login"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/logout"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/refresh"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/register"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/revoke_session"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/jwt"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/pass"
 )
 
 // Registry contains all auth use cases

@@ -1,6 +1,6 @@
 # CLAUDE.md — analytic-service
 
-Module: `github.com/meindokuse/cloud-drive/analytic-service`
+Module: `github.com/Egor-Pomidor-pdf/db_project/analytic-service`
 
 ## Purpose
 

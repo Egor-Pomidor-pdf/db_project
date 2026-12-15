@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/meindokuse/cloud-drive/common/configfile"
-	"github.com/meindokuse/cloud-drive/common/kafkaconfig"
+	"github.com/Egor-Pomidor-pdf/db_project/common/configfile"
+	"github.com/Egor-Pomidor-pdf/db_project/common/kafkaconfig"
 )
 
 //go:embed config.yaml

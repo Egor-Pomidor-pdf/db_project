@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/domain/entity"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/domain/entity"
 )
 
 type Filter struct {

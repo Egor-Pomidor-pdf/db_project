@@ -1,9 +1,9 @@
 package messagebus
 
 import (
-	"github.com/meindokuse/cloud-drive/analytic-service/config"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/ingest_event"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/infrastructure/messagebus/subscriber"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/config"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/ingest_event"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/infrastructure/messagebus/subscriber"
 )
 
 type Registry struct {

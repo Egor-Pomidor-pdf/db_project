@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/meindokuse/cloud-drive/logistic-gateway/config"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/config"
 )
 
 func TestRoutesBeforeStartup(t *testing.T) {
@@ -15,6 +15,7 @@ func TestRoutesBeforeStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := New(cfg)
+	a.initStorages()
 	a.initGateways()
 	if err := a.initProducers(); err != nil {
 		t.Fatal(err)
@@ -29,6 +30,10 @@ func TestRoutesBeforeStartup(t *testing.T) {
 	}{
 		{"GET", "/healthz", 200},
 		{"GET", "/logistics/orders/test/tracking", 401},
+		{"POST", "/logistics/orders/test/pickup-code", 401},
+		{"GET", "/logistics/operator/shipments", 401},
+		{"GET", "/logistics/operator/shipments/test", 401},
+		{"GET", "/logistics/operator/shipments/test/label", 401},
 		{"POST", "/logistics/operator/scans", 401},
 		{"GET", "/logistics/pickup-points/invalid", 400},
 	} {

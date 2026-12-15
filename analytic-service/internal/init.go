@@ -5,15 +5,15 @@ import (
 	"log/slog"
 	"net/http"
 
-	analyticv1 "github.com/meindokuse/cloud-drive/analytic-service/internal/app/analytic/v1"
-	analytic "github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/delete_event"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/get_stats"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/ingest_event"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/list_events"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/infrastructure/messagebus"
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/infrastructure/storage"
-	chconn "github.com/meindokuse/cloud-drive/analytic-service/internal/pkg/connector/clickhouse"
+	analyticv1 "github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/app/analytic/v1"
+	analytic "github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/delete_event"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/get_stats"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/ingest_event"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/list_events"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/infrastructure/messagebus"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/infrastructure/storage"
+	chconn "github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/pkg/connector/clickhouse"
 )
 
 func (a *App) init(ctx context.Context) error {

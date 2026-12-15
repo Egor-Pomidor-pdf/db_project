@@ -8,25 +8,30 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/meindokuse/cloud-drive/common/bus"
-	"github.com/meindokuse/cloud-drive/common/events/logistic"
-	"github.com/meindokuse/cloud-drive/common/identity"
-	"github.com/meindokuse/cloud-drive/common/outbox"
-	"github.com/meindokuse/cloud-drive/logistic-gateway/internal/app"
-	"github.com/meindokuse/cloud-drive/logistic-gateway/internal/application"
-	"github.com/meindokuse/cloud-drive/logistic-gateway/internal/infrastructure/gateway"
-	"github.com/meindokuse/cloud-drive/logistic-gateway/internal/infrastructure/messagebus"
-	"github.com/meindokuse/cloud-drive/logistic-gateway/internal/infrastructure/storage"
+	"github.com/Egor-Pomidor-pdf/db_project/common/bus"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
+	"github.com/Egor-Pomidor-pdf/db_project/common/identity"
+	"github.com/Egor-Pomidor-pdf/db_project/common/outbox"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/app/middleware"
+	pickuphttp "github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/app/pickup"
+	shipmenthttp "github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/app/shipment"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/application/service/pickup"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/application/service/shipment"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/infrastructure/gateway"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/infrastructure/messagebus"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/infrastructure/migrations"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/infrastructure/storage"
 )
 
 func (a *App) init(ctx context.Context) error {
 	if err := a.initPostgres(ctx); err != nil {
 		return fmt.Errorf("postgres: %w", err)
 	}
-	if err := a.initStorages(ctx); err != nil {
+	if err := migrations.Apply(ctx, a.pool); err != nil {
 		a.pool.Close()
-		return fmt.Errorf("storage: %w", err)
+		return fmt.Errorf("migrations: %w", err)
 	}
+	a.initStorages()
 	a.initGateways()
 	if err := a.initProducers(); err != nil {
 		a.pool.Close()
@@ -47,9 +52,8 @@ func (a *App) initPostgres(ctx context.Context) error {
 	return nil
 }
 
-func (a *App) initStorages(ctx context.Context) error {
-	a.store = &storage.Store{Pool: a.pool}
-	return a.store.Init(ctx)
+func (a *App) initStorages() {
+	a.storages = storage.NewRegistry(a.pool)
 }
 
 func (a *App) initGateways() {
@@ -68,19 +72,27 @@ func (a *App) initProducers() error {
 }
 
 func (a *App) initServices() {
-	a.logistics = application.New(a.store, a.orders, a.cfg.InternalKey)
+	a.pickups = pickup.New(a.storages.Pickup)
+	a.shipments = shipment.New(a.storages.Shipment, a.orders, a.cfg.InternalKey)
 }
 
 func (a *App) initConsumers() {
 	k := a.cfg.Kafka
-	a.fulfillment = bus.NewConsumer(k.Brokers, k.Consumer, k.Fulfillment, messagebus.Fulfillment(a.logistics))
+	a.fulfillment = bus.NewConsumer(k.Brokers, k.Consumer, k.Fulfillment, messagebus.Fulfillment(a.shipments))
 }
 
 func (a *App) initHTTPServer() {
 	router := gin.New()
 	router.Use(gin.Recovery())
 	router.GET("/healthz", func(c *gin.Context) { c.Status(http.StatusOK) })
-	app.Routes(router, a.logistics, a.identity, a.cfg.Scanners)
+
+	logistics := router.Group("/logistics")
+	pickuphttp.New(a.pickups).Routes(logistics.Group("/pickup-points"))
+
+	shipments := shipmenthttp.New(a.shipments)
+	shipments.CustomerRoutes(logistics.Group("/orders", middleware.RequireUser(a.identity)))
+	shipments.OperatorRoutes(logistics.Group("/operator", middleware.RequireScanner(a.cfg.Scanners)))
+
 	a.httpServer = &http.Server{
 		Addr:              a.cfg.Server.HTTPAddr,
 		Handler:           router,

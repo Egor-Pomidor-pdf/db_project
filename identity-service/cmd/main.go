@@ -6,10 +6,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/meindokuse/cloud-drive/identity-service/config"
-	"github.com/meindokuse/cloud-drive/identity-service/internal"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/infrastructure/migrations"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/connector/postgres"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/config"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/infrastructure/migrations"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/connector/postgres"
 )
 
 func main() {

@@ -11,7 +11,7 @@ import (
 	"github.com/IBM/sarama"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/meindokuse/cloud-drive/common/kafkaconfig"
+	"github.com/Egor-Pomidor-pdf/db_project/common/kafkaconfig"
 )
 
 type Publisher struct {

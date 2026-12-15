@@ -9,8 +9,8 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/pkg/apperr"
-	"github.com/meindokuse/cloud-drive/common/events/analytic"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/pkg/apperr"
+	"github.com/Egor-Pomidor-pdf/db_project/common/events/analytic"
 )
 
 func TestBatchAcceptsProducerContracts(t *testing.T) {

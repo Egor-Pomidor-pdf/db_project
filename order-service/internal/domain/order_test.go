@@ -6,7 +6,7 @@ import (
 
 	"github.com/google/uuid"
 
-	l "github.com/meindokuse/cloud-drive/common/events/logistic"
+	l "github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
 )
 
 func TestOrderFlow(t *testing.T) {

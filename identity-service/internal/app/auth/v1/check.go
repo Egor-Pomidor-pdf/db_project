@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/app/middleware"
 	"github.com/gin-gonic/gin"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/app/middleware"
 )
 
 // Validate handles GET /auth/validate — called by Traefik forwardAuth.

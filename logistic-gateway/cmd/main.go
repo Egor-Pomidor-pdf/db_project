@@ -7,8 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/meindokuse/cloud-drive/logistic-gateway/config"
-	"github.com/meindokuse/cloud-drive/logistic-gateway/internal"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/config"
+	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal"
 )
 
 func main() {

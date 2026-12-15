@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/meindokuse/cloud-drive/analytic-service/internal/application/service/analytic/get_stats"
+	"github.com/Egor-Pomidor-pdf/db_project/analytic-service/internal/application/service/analytic/get_stats"
 )
 
 // GetStats godoc

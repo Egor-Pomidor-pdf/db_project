@@ -11,13 +11,13 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
-	"github.com/meindokuse/cloud-drive/common/analytics"
-	"github.com/meindokuse/cloud-drive/identity-service/config"
-	authservice "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/infrastructure/storage"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/closer"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/jwt"
-	"github.com/meindokuse/cloud-drive/identity-service/internal/pkg/pass"
+	"github.com/Egor-Pomidor-pdf/db_project/common/analytics"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/config"
+	authservice "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/infrastructure/storage"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/closer"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/jwt"
+	"github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/pkg/pass"
 )
 
 // App is the main application structure

@@ -6,9 +6,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	authlogin "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/login"
-	authrefresh "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/refresh"
-	authregister "github.com/meindokuse/cloud-drive/identity-service/internal/application/service/auth/register"
+	authlogin "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/login"
+	authrefresh "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/refresh"
+	authregister "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth/register"
 )
 
 // Login handles POST /auth/login
