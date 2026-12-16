@@ -99,7 +99,7 @@ func (s Status) AfterPayment(success bool) (Status, error) {
 	}
 }
 
-// Shipment version 1 only binds an ID. Only HTTP can deliver version 6.
+// Shipment version 1 only binds an ID. Only gRPC can deliver version 6.
 func (s Status) AfterShipment(e logistic.Transition) (Status, error) {
 	if !e.Valid() {
 		return s, ErrInvalid

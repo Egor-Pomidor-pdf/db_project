@@ -22,6 +22,10 @@ Compose автоматически применяет SQL при создани�
 
 Настройки очереди и таймаутов находятся в `kafka.analytics` файла [config/config.yaml](config/config.yaml). [ConfigMap](../k8s/identity-service/configmap.yaml) переопределяет их в Kubernetes. Брокеры задаёт `KAFKA_BROKERS`, топик задаёт `ANALYTIC_TOPIC`. Подробнее в [описании Analytics](../analytic-service/README.md).
 
+## Внутренний API
+
+[Методы gRPC](../common/api/README.md) `Identity.Validate` и `Identity.HasPoint` доступны на `GRPC_ADDR` (по умолчанию `:9080`). Они используют ту же проверку сессии, что и HTTP.
+
 ## HTTP API
 
 | Метод и путь | Назначение |
@@ -32,7 +36,7 @@ Compose автоматически применяет SQL при создани�
 | `POST /auth/logout`, `POST /auth/logout-all` | Отозвать текущую сессию или все сессии пользователя. |
 | `GET /auth/sessions`, `DELETE /auth/sessions/{id}` | Посмотреть активные сессии или отозвать выбранную. |
 | `GET /users/me`, `PATCH /users/me/profile` | Получить профиль или изменить имя и фамилию. |
-| `GET /users/me/addresses`, `POST /users/me/addresses` | Список сохранённых ПВЗ или добавление по `pickup_point_id`. Проверка точки через `LOGISTICS_URL`. |
+| `GET /users/me/addresses`, `POST /users/me/addresses` | Список сохранённых ПВЗ или добавление по `pickup_point_id`. Проверка через gRPC `Pickup.Check` по адресу `LOGISTICS_GRPC_ADDR`. |
 | `DELETE /users/me/addresses/{id}` | Удалить связь по её UUID. Уже оформленные заказы сохраняют свой ПВЗ. |
 
 Профиль, адреса, список и отзыв сессий требуют `Authorization: Bearer <access_token>`. Поле `account_id` в существующих ответах Auth содержит UUID пользователя. При входе и refresh передавайте одинаковый `X-Device-Fingerprint`, если используете этот заголовок. По умолчанию в качестве fingerprint используется User-Agent.

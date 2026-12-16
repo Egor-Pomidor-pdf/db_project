@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package order.v1;
+
+option go_package = "github.com/Egor-Pomidor-pdf/db_project/common/api/order/v1;orderv1";
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+service Order {
+  // Confirms READY_FOR_PICKUP -> DELIVERED. Retries reuse the same event_id.
+  rpc Handover(HandoverRequest) returns (google.protobuf.Empty);
+}
+
+message HandoverRequest {
+  string event_id = 1;
+  string order_id = 2;
+  string shipment_id = 3;
+  string warehouse_id = 4;
+  string pickup_point_id = 5;
+  int64 version = 6;
+  google.protobuf.Timestamp occurred_at = 7;
+}

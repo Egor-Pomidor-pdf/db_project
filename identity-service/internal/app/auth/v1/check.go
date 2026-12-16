@@ -11,7 +11,7 @@ import (
 // Validate handles GET /auth/validate — called by Traefik forwardAuth.
 // Returns 200 + X-Account-ID/X-Session-ID headers on success, 401 on failure.
 func (i *Implementation) Validate(ctx *gin.Context) {
-	token := extractBearerToken(ctx.GetHeader("Authorization"))
+	token := middleware.BearerToken(ctx.GetHeader("Authorization"))
 	if token == "" {
 		ctx.AbortWithStatus(http.StatusUnauthorized)
 		return
@@ -30,7 +30,7 @@ func (i *Implementation) Validate(ctx *gin.Context) {
 
 // Introspect handles POST /auth/introspect — public token inspection endpoint.
 func (i *Implementation) Introspect(ctx *gin.Context) {
-	token := extractBearerToken(ctx.GetHeader("Authorization"))
+	token := middleware.BearerToken(ctx.GetHeader("Authorization"))
 
 	if token == "" {
 		var req struct {
@@ -62,7 +62,7 @@ func (i *Implementation) Introspect(ctx *gin.Context) {
 
 func (i *Implementation) RequireUser() gin.HandlerFunc {
 	return func(ctx *gin.Context) {
-		token := extractBearerToken(ctx.GetHeader("Authorization"))
+		token := middleware.BearerToken(ctx.GetHeader("Authorization"))
 		if token == "" {
 			ctx.AbortWithStatus(http.StatusUnauthorized)
 			return

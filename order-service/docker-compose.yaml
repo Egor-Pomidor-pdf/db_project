@@ -5,8 +5,8 @@ services:
       dockerfile: order-service/Dockerfile
     environment:
       DATABASE_URL: postgres://orders:orders@order-postgres:5432/orders?sslmode=disable
-      IDENTITY_URL: http://identity-service:8080
-      LOGISTICS_URL: http://logistic-gateway:8084
+      IDENTITY_GRPC_ADDR: identity-service:9080
+      LOGISTICS_GRPC_ADDR: logistic-gateway:9084
       LOGISTICS_INTERNAL_KEY: ${LOGISTICS_INTERNAL_KEY:?set LOGISTICS_INTERNAL_KEY}
       KAFKA_BROKERS: kafka:9092
       ANALYTIC_TOPIC:

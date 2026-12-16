@@ -4,6 +4,8 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/Egor-Pomidor-pdf/db_project/identity-service/config"
@@ -27,7 +29,12 @@ func main() {
 		}
 		return
 	}
-	internal.New(ctx).Run(ctx)
+	ctx, stop := signal.NotifyContext(ctx, syscall.SIGTERM, os.Interrupt)
+	defer stop()
+	if err := internal.New(ctx).Run(ctx); err != nil {
+		slog.Error("identity-service stopped", "error", err)
+		os.Exit(1)
+	}
 }
 
 func migrate(ctx context.Context) error {

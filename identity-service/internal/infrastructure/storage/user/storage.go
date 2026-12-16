@@ -84,3 +84,9 @@ func mapNotFound(err error, message string) error {
 	}
 	return err
 }
+
+func (s *Storage) HasPoint(ctx context.Context, userID, pointID uuid.UUID) (bool, error) {
+	var saved bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM user_addresses WHERE user_id=$1 AND pickup_point_id=$2)`, userID, pointID).Scan(&saved)
+	return saved, err
+}

@@ -11,7 +11,7 @@ import (
 
 // Logout handles POST /auth/logout
 func (i *Implementation) Logout(ctx *gin.Context) {
-	accessToken := extractBearerToken(ctx.GetHeader("Authorization"))
+	accessToken := middleware.BearerToken(ctx.GetHeader("Authorization"))
 	if err := i.services.Logout.Logout(ctx.Request.Context(), accessToken); err != nil {
 		i.respondWithError(ctx, err)
 		return
@@ -64,17 +64,4 @@ func (i *Implementation) RevokeSession(ctx *gin.Context) {
 	}
 
 	ctx.JSON(http.StatusOK, gin.H{"message": "session revoked"})
-}
-
-// extractBearerToken parses "Bearer <token>" from the Authorization header.
-func extractBearerToken(authHeader string) string {
-	value := strings.TrimSpace(authHeader)
-	if value == "" {
-		return ""
-	}
-	parts := strings.SplitN(value, " ", 2)
-	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		return ""
-	}
-	return strings.TrimSpace(parts[1])
 }

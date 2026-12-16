@@ -1,10 +1,12 @@
 # Order Service
 
-Из корня репозитория запустить `make up` с заполненным `identity-service/.env` и [`logistic-gateway/.env`](../logistic-gateway/README.md). Сервис применяет схему к собственной базе PostgreSQL. Traefik направляет `/orders` на порт 8083. Для прямого запуска задать `DATABASE_URL`, `KAFKA_BROKERS` и `IDENTITY_URL`, `LOGISTICS_URL` и `LOGISTICS_INTERNAL_KEY`, затем выполнить `go run ./cmd` из каталога сервиса.
+Из корня репозитория запустить `make up` с заполненным `identity-service/.env` и [`logistic-gateway/.env`](../logistic-gateway/README.md). Сервис применяет схему к собственной базе PostgreSQL. Traefik направляет `/orders` на порт 8083. Для прямого запуска задать `DATABASE_URL`, `KAFKA_BROKERS`, `IDENTITY_GRPC_ADDR`, `LOGISTICS_GRPC_ADDR` и `LOGISTICS_INTERNAL_KEY`, затем выполнить `go run ./cmd` из каталога сервиса.
 
 ## Инициализация и настройки
 
-`internal/init.go` собирает хранилище, HTTP-клиенты, продюсеры, сервис заказов, консьюмеры и маршруты. `App.Run` в `internal/app.go` запускает обработку, при остановке дожидается работников Kafka, завершает отправку аналитики и закрывает PostgreSQL.
+`internal/init.go` собирает хранилище, gRPC-клиенты, продюсеры, сервис заказов, консьюмеры и маршруты. `App.Run` в `internal/app.go` запускает обработку, при остановке дожидается работников Kafka, завершает отправку аналитики и закрывает PostgreSQL.
+
+[Внутренние вызовы](../common/api/README.md) идут по gRPC. Order проверяет токен и связь пользователя с ПВЗ в Identity, активность ПВЗ в Logistics. Сервер Order слушает `GRPC_ADDR` (по умолчанию `:9083`).
 
 Базовые параметры заданы в [config/config.yaml](config/config.yaml). `CONFIG_PATH` позволяет подключить файл с частичными изменениями. Переменные окружения, включая [ConfigMap](../k8s/order-service/configmap.yaml), имеют высший приоритет. Пароль БД передавайте через `DATABASE_URL` или `PGPASSWORD`.
 
@@ -38,7 +40,7 @@ Order сохраняет заказ и снимок `common/events/order.OrderCr
 
 Успех переводит CREATED в PAID, отказ оставляет возможность повторить оплату. Воркеры обрабатывают платежи одного заказа последовательно по `OrderId`. Для нескольких реплик передавайте UUID заказа в Kafka key. Битые события и сообщения, исчерпавшие попытки обработки, направляются в `payments.events.dlq` с исходными байтами и координатами сообщения. Offset подтверждается после commit PostgreSQL или подтверждённой публикации в DLQ. Имена задаются через `ORDER_TOPIC`, `PAYMENT_TOPIC`, `PAYMENT_GROUP`, `PAYMENT_DLQ`. При отключённом автосоздании топиков создать их перед запуском. Для диагностики использовать логи сервиса, Kafka consumer lag для этой группы и строки outbox с `published_at IS NULL`.
 
-Первый переход `CREATED → PAID` создаёт задание `order.fulfillment.requested` в outbox для `orders.fulfillment`. Событие `order.paid` уходит в Analytics через асинхронный producer после commit. События `logistics.events` обновляют состояние до `READY_FOR_PICKUP`. Выдачу подтверждает Logistics через внутренний HTTP API. См. [маршрут заказа](../docs/order/order-v2-logistic-gateway-plan.md).
+Первый переход `CREATED → PAID` создаёт задание `order.fulfillment.requested` в outbox для `orders.fulfillment`. Событие `order.paid` уходит в Analytics через асинхронный producer после commit. События `logistics.events` обновляют состояние до `READY_FOR_PICKUP`. Выдачу подтверждает Logistics через gRPC `Order.Handover`. См. [маршрут заказа](../docs/order/order-v2-logistic-gateway-plan.md).
 
 История доступна по `GET /orders/{id}/history`. Отменить неоплаченный заказ можно через `POST /orders/{id}/cancel`.
 

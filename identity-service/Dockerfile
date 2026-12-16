@@ -29,6 +29,6 @@ COPY --from=builder /app/config/config.yaml /app/config/config.yaml
 RUN adduser -D -g '' appuser
 USER appuser
 
-EXPOSE 8080
+EXPOSE 8080 9080
 
 ENTRYPOINT ["/app/identity-service"]

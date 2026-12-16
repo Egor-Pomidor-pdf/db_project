@@ -13,6 +13,7 @@ import (
 type Repository interface {
 	FindByID(context.Context, uuid.UUID) (*entity.User, error)
 	UpdateProfile(context.Context, uuid.UUID, entity.ProfilePatch) (*entity.User, error)
+	HasPoint(context.Context, uuid.UUID, uuid.UUID) (bool, error)
 	ListAddresses(context.Context, uuid.UUID) ([]entity.UserAddress, error)
 	CreateAddress(context.Context, entity.UserAddress) (*entity.UserAddress, error)
 	DeleteAddress(context.Context, uuid.UUID, uuid.UUID) error
@@ -69,3 +70,7 @@ func trimmed(value *string) *string {
 }
 
 func blank(value *string) bool { return value != nil && *value == "" }
+
+func (s *Service) HasPoint(ctx context.Context, userID, pointID uuid.UUID) (bool, error) {
+	return s.repo.HasPoint(ctx, userID, pointID)
+}

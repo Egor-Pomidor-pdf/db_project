@@ -7,11 +7,14 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc"
 
+	pickupv1 "github.com/Egor-Pomidor-pdf/db_project/common/api/pickup/v1"
 	"github.com/Egor-Pomidor-pdf/db_project/common/bus"
 	"github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
 	"github.com/Egor-Pomidor-pdf/db_project/common/identity"
 	"github.com/Egor-Pomidor-pdf/db_project/common/outbox"
+	grpcapi "github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/app/grpc"
 	"github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/app/middleware"
 	pickuphttp "github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/app/pickup"
 	shipmenthttp "github.com/Egor-Pomidor-pdf/db_project/logistic-gateway/internal/app/shipment"
@@ -32,13 +35,18 @@ func (a *App) init(ctx context.Context) error {
 		return fmt.Errorf("migrations: %w", err)
 	}
 	a.initStorages()
-	a.initGateways()
+	if err := a.initGateways(); err != nil {
+		a.pool.Close()
+		return fmt.Errorf("gRPC clients: %w", err)
+	}
 	if err := a.initProducers(); err != nil {
+		a.closeGateways()
 		a.pool.Close()
 		return fmt.Errorf("kafka: %w", err)
 	}
 	a.initServices()
 	a.initConsumers()
+	a.initGRPCServer()
 	a.initHTTPServer()
 	return nil
 }
@@ -56,9 +64,24 @@ func (a *App) initStorages() {
 	a.storages = storage.NewRegistry(a.pool)
 }
 
-func (a *App) initGateways() {
-	a.identity = identity.New(a.cfg.IdentityURL, a.cfg.IdentityTimeout)
-	a.orders = gateway.Order{URL: a.cfg.OrderURL, Key: a.cfg.InternalKey, Timeout: a.cfg.OrderTimeout}
+func (a *App) initGateways() error {
+	var err error
+	a.identity, err = identity.New(a.cfg.IdentityGRPCAddr, a.cfg.IdentityTimeout)
+	if err != nil {
+		return err
+	}
+	a.orders, err = gateway.NewOrder(a.cfg.OrderGRPCAddr, a.cfg.InternalKey, a.cfg.OrderTimeout)
+	if err != nil {
+		a.identity.Close()
+		return err
+	}
+
+	return nil
+}
+
+func (a *App) closeGateways() {
+	a.identity.Close()
+	a.orders.Close()
 }
 
 func (a *App) initProducers() error {
@@ -98,4 +121,9 @@ func (a *App) initHTTPServer() {
 		Handler:           router,
 		ReadHeaderTimeout: a.cfg.Server.ReadHeaderTimeout,
 	}
+}
+
+func (a *App) initGRPCServer() {
+	a.grpcServer = grpc.NewServer()
+	pickupv1.RegisterPickupServer(a.grpcServer, grpcapi.New(a.pickups))
 }

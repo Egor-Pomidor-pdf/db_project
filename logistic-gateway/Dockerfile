@@ -13,5 +13,5 @@ USER logistics
 COPY --from=builder /logistic-gateway /app/logistic-gateway
 WORKDIR /app
 COPY --from=builder /src/logistic-gateway/config/config.yaml config/config.yaml
-EXPOSE 8084
+EXPOSE 8084 9084
 ENTRYPOINT ["/app/logistic-gateway"]

@@ -33,16 +33,17 @@ func Instance() *Config {
 		if err := instance.Kafka.Analytics.Validate(); err != nil {
 			log.Fatal(err)
 		}
-		if instance.LogisticsTimeout <= 0 {
-			log.Fatal("invalid logisticsTimeout")
+		if instance.Server.GRPCAddr == "" || instance.LogisticsGRPCAddr == "" || instance.LogisticsTimeout <= 0 {
+			log.Fatal("invalid gRPC settings")
 		}
 	})
 
 	return instance
 }
 
-// ServerConfig - HTTP server configuration
+// ServerConfig - HTTP and gRPC server configuration
 type ServerConfig struct {
+	GRPCAddr        string `yaml:"grpcAddr" env:"GRPC_ADDR"`
 	HTTPAddr        string `yaml:"httpAddr"        env:"HTTP_ADDR"        env-default:":8080"`
 	ShutdownTimeout string `yaml:"shutdownTimeout" env:"SHUTDOWN_TIMEOUT" env-default:"10s"`
 }
@@ -164,16 +165,16 @@ type KafkaConfig struct {
 
 // Config holds the Identity service configuration.
 type Config struct {
-	LogisticsURL     string           `yaml:"logisticsURL" env:"LOGISTICS_URL"`
-	LogisticsTimeout time.Duration    `yaml:"logisticsTimeout" env:"LOGISTICS_TIMEOUT"`
-	Kafka            KafkaConfig      `yaml:"kafka"`
-	Env              string           `yaml:"env"        env:"APP_ENV"        env-default:"local"`
-	Server           ServerConfig     `yaml:"server"`
-	Controller       ControllerConfig `yaml:"controller"`
-	Postgres         PostgresConfig   `yaml:"postgres"`
-	Redis            RedisConfig      `yaml:"redis"`
-	JWT              JWTConfig        `yaml:"jwt"`
-	Pass             PassConfig       `yaml:"pass"`
+	LogisticsGRPCAddr string           `yaml:"logisticsGRPCAddr" env:"LOGISTICS_GRPC_ADDR"`
+	LogisticsTimeout  time.Duration    `yaml:"logisticsTimeout" env:"LOGISTICS_TIMEOUT"`
+	Kafka             KafkaConfig      `yaml:"kafka"`
+	Env               string           `yaml:"env"        env:"APP_ENV"        env-default:"local"`
+	Server            ServerConfig     `yaml:"server"`
+	Controller        ControllerConfig `yaml:"controller"`
+	Postgres          PostgresConfig   `yaml:"postgres"`
+	Redis             RedisConfig      `yaml:"redis"`
+	JWT               JWTConfig        `yaml:"jwt"`
+	Pass              PassConfig       `yaml:"pass"`
 
 	Graceful GracefulConfig `yaml:"graceful"`
 }

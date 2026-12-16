@@ -16,12 +16,16 @@ func TestRoutesBeforeStartup(t *testing.T) {
 	}
 	a := New(cfg)
 	a.initStorages()
-	a.initGateways()
+	if err := a.initGateways(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(a.closeGateways)
 	if err := a.initProducers(); err != nil {
 		t.Fatal(err)
 	}
 	a.initServices()
 	a.initConsumers()
+	a.initGRPCServer()
 	a.initHTTPServer()
 
 	for _, tc := range []struct {

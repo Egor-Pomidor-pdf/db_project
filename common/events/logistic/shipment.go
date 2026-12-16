@@ -17,7 +17,7 @@ const (
 	Delivered       = "DELIVERED"
 )
 
-// Handover uses the same identifiers and sequence over internal HTTP.
+// Handover uses the same identifiers and sequence over internal gRPC.
 type Transition struct {
 	EventID       uuid.UUID `json:"event_id"`
 	OrderID       uuid.UUID `json:"order_id"`

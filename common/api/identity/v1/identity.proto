@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package identity.v1;
+
+option go_package = "github.com/Egor-Pomidor-pdf/db_project/common/api/identity/v1;identityv1";
+
+import "google/protobuf/empty.proto";
+
+// Both methods authenticate the Bearer token from authorization metadata.
+service Identity {
+  rpc Validate(google.protobuf.Empty) returns (ValidateResponse);
+  rpc HasPoint(HasPointRequest) returns (HasPointResponse);
+}
+
+message ValidateResponse {
+  string user_id = 1;
+}
+
+message HasPointRequest {
+  string pickup_point_id = 1;
+}
+
+message HasPointResponse {
+  bool saved = 1;
+}

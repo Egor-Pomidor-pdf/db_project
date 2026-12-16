@@ -34,6 +34,8 @@ spec:
             - "set -a && . /vault/secrets/env && set +a && exec /app/identity-service"
           ports:
             - containerPort: 8080
+            - name: grpc
+              containerPort: 9080
           envFrom:
             - configMapRef:
                 name: identity-service-config

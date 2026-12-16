@@ -4,12 +4,13 @@ metadata:
   name: logistic-gateway-config
   namespace: friend-net
 data:
+  GRPC_ADDR: ":9084"
   HTTP_ADDR: ":8084"
   KAFKA_BROKERS: "kafka:9092"
-  IDENTITY_URL: "http://identity-service:8080"
+  IDENTITY_GRPC_ADDR: "identity-service:9080"
   LOGISTICS_TOPIC: "logistics.events"
   FULFILLMENT_TOPIC: "orders.fulfillment"
-  ORDER_URL: "http://order-service:8083"
+  ORDER_GRPC_ADDR: "order-service:9083"
   HANDOVER_RETRY_INTERVAL: "3s"
   FULFILLMENT_GROUP: "logistics-fulfillment-v1"
   OUTBOX_BATCH_SIZE: "100"

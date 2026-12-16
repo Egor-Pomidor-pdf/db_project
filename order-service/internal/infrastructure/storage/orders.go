@@ -228,7 +228,7 @@ func (s *Store) ApplyShipment(ctx context.Context, e logistic.Transition) error 
 			if next != o.Status {
 				source := "logistics_kafka"
 				if step.To == logistic.Delivered {
-					source = "logistics_http"
+					source = "logistics_grpc"
 				}
 				if err = transition(ctx, tx, o, next, source, step.EventID, step.OccurredAt); err != nil {
 					return err

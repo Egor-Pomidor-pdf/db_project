@@ -1,7 +1,6 @@
 package v1
 
 import (
-	"crypto/subtle"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -9,7 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 
-	"github.com/Egor-Pomidor-pdf/db_project/common/events/logistic"
 	"github.com/Egor-Pomidor-pdf/db_project/common/identity"
 	"github.com/Egor-Pomidor-pdf/db_project/common/pickup"
 	app "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/application/service/order"
@@ -17,14 +15,13 @@ import (
 )
 
 type Handler struct {
-	orders      *app.Service
-	identity    *identity.Client
-	points      pickup.Client
-	internalKey string
+	orders   *app.Service
+	identity *identity.Client
+	points   *pickup.Client
 }
 
-func New(orders *app.Service, client *identity.Client, points pickup.Client, internalKey string) *Handler {
-	return &Handler{orders: orders, identity: client, points: points, internalKey: internalKey}
+func New(orders *app.Service, client *identity.Client, points *pickup.Client) *Handler {
+	return &Handler{orders: orders, identity: client, points: points}
 }
 
 func (h *Handler) Routes(r *gin.Engine) {
@@ -33,7 +30,6 @@ func (h *Handler) Routes(r *gin.Engine) {
 	g.GET("/:id", h.get)
 	g.GET("/:id/history", h.history)
 	g.POST("/:id/cancel", h.cancel)
-	r.POST("/internal/orders/handover", h.handover)
 }
 
 func (h *Handler) authenticate(c *gin.Context) {
@@ -162,24 +158,6 @@ func (h *Handler) cancel(c *gin.Context) {
 		return
 	}
 	if err = h.orders.Cancel(c.Request.Context(), c.MustGet("user_id").(uuid.UUID), id); err != nil {
-		respondError(c, err)
-		return
-	}
-	c.Status(http.StatusNoContent)
-}
-
-func (h *Handler) handover(c *gin.Context) {
-	key := h.internalKey
-	if key == "" || subtle.ConstantTimeCompare([]byte(c.GetHeader("X-Service-Key")), []byte(key)) != 1 {
-		c.Status(http.StatusUnauthorized)
-		return
-	}
-	var e logistic.Transition
-	if c.ShouldBindJSON(&e) != nil || e.To != logistic.Delivered {
-		c.Status(http.StatusBadRequest)
-		return
-	}
-	if err := h.orders.ApplyShipment(c.Request.Context(), e); err != nil {
 		respondError(c, err)
 		return
 	}

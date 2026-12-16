@@ -4,12 +4,13 @@ metadata:
   name: order-service-config
   namespace: friend-net
 data:
+  GRPC_ADDR: ":9083"
   HTTP_ADDR: ":8083"
   KAFKA_BROKERS: "kafka:9092"
-  IDENTITY_URL: "http://identity-service:8080"
+  IDENTITY_GRPC_ADDR: "identity-service:9080"
   LOGISTICS_TOPIC: "logistics.events"
   FULFILLMENT_TOPIC: "orders.fulfillment"
-  LOGISTICS_URL: "http://logistic-gateway:8084"
+  LOGISTICS_GRPC_ADDR: "logistic-gateway:9084"
   WAREHOUSE_ID: "10000000-0000-4000-8000-000000000001"
   ORDER_TOPIC: "orders.events"
   LOGISTICS_GROUP: "orders-logistics-v1"

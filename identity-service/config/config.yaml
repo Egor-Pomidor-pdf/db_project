@@ -1,6 +1,7 @@
 env: "local"
 
 server:
+  grpcAddr: ":9080"
   httpAddr: ":8080"
   shutdownTimeout: "10s"
 
@@ -41,7 +42,7 @@ pass:
 graceful:
   timeout: "10s"
 
-logisticsURL: http://localhost:8084
+logisticsGRPCAddr: localhost:9084
 logisticsTimeout: 3s
 
 kafka:

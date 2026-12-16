@@ -8,11 +8,14 @@ import (
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
+	"google.golang.org/grpc"
 
 	"github.com/Egor-Pomidor-pdf/db_project/common/analytics"
+	identityv1 "github.com/Egor-Pomidor-pdf/db_project/common/api/identity/v1"
 	"github.com/Egor-Pomidor-pdf/db_project/common/pickup"
 	"github.com/Egor-Pomidor-pdf/db_project/identity-service/config"
 	authv1 "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/app/auth/v1"
+	grpcapi "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/app/grpc"
 	appmiddleware "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/app/middleware"
 	userv1 "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/app/user"
 	authservice "github.com/Egor-Pomidor-pdf/db_project/identity-service/internal/application/service/auth"
@@ -30,18 +33,25 @@ func (a *App) init(ctx context.Context) error {
 		return err
 	}
 	if err := a.initRedis(ctx); err != nil {
+		a.pool.Close()
 		return err
 	}
 	if err := a.initJWT(ctx); err != nil {
+		a.rdb.Close()
+		a.pool.Close()
+		return err
+	}
+	if err := a.initGateways(); err != nil {
+		a.rdb.Close()
+		a.pool.Close()
 		return err
 	}
 	a.initHasher()
 	a.initStorages()
 	a.initKafkaProducer()
 	a.initServices()
-	if err := a.initHTTPServer(ctx); err != nil {
-		return err
-	}
+	a.initGRPCServer()
+	a.initHTTPServer()
 	return nil
 }
 
@@ -99,10 +109,11 @@ func (a *App) initKafkaProducer() {
 }
 
 func (a *App) initServices() {
+	a.users = userapp.New(a.storages.User, a.points)
 	a.authServices = authservice.NewRegistry(a.storages.User, a.storages.Session, a.jwt, a.hasher, a.events)
 }
 
-func (a *App) initHTTPServer(_ context.Context) error {
+func (a *App) initHTTPServer() {
 	router := gin.New()
 	router.Use(gin.Recovery())
 	router.Use(appmiddleware.Logging())
@@ -139,12 +150,21 @@ func (a *App) initHTTPServer(_ context.Context) error {
 	authPrivate.GET("/sessions", authHandler.Sessions)
 	authPrivate.DELETE("/sessions/:session_id", authHandler.RevokeSession)
 
-	userv1.New(userapp.New(a.storages.User, pickup.Client{URL: a.cfg.LogisticsURL, Timeout: a.cfg.LogisticsTimeout})).Routes(router.Group("/users", authHandler.RequireUser()))
+	userv1.New(a.users).Routes(router.Group("/users", authHandler.RequireUser()))
 	a.httpServer = &http.Server{
 		Addr:              a.cfg.Server.HTTPAddr,
 		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
+}
 
-	return nil
+func (a *App) initGateways() error {
+	var err error
+	a.points, err = pickup.New(a.cfg.LogisticsGRPCAddr, a.cfg.LogisticsTimeout)
+	return err
+}
+
+func (a *App) initGRPCServer() {
+	a.grpcServer = grpc.NewServer()
+	identityv1.RegisterIdentityServer(a.grpcServer, grpcapi.New(a.authServices.Introspect, a.users))
 }

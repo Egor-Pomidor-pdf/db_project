@@ -16,19 +16,20 @@ import (
 var defaults []byte
 
 type Config struct {
-	Server           ServerConfig  `yaml:"server"`
-	Kafka            KafkaConfig   `yaml:"kafka"`
-	DatabaseURL      string        `yaml:"databaseURL" env:"DATABASE_URL"`
-	IdentityURL      string        `yaml:"identityURL" env:"IDENTITY_URL"`
-	IdentityTimeout  time.Duration `yaml:"identityTimeout" env:"IDENTITY_TIMEOUT"`
-	InternalKey      string        `yaml:"-" env:"LOGISTICS_INTERNAL_KEY"`
-	LogisticsURL     string        `yaml:"logisticsURL" env:"LOGISTICS_URL"`
-	LogisticsTimeout time.Duration `yaml:"logisticsTimeout" env:"LOGISTICS_TIMEOUT"`
-	ProductTimeout   time.Duration `yaml:"productTimeout" env:"PRODUCT_TIMEOUT"`
-	WarehouseID      uuid.UUID     `yaml:"warehouseID" env:"WAREHOUSE_ID"`
+	Server            ServerConfig  `yaml:"server"`
+	Kafka             KafkaConfig   `yaml:"kafka"`
+	DatabaseURL       string        `yaml:"databaseURL" env:"DATABASE_URL"`
+	IdentityGRPCAddr  string        `yaml:"identityGRPCAddr" env:"IDENTITY_GRPC_ADDR"`
+	IdentityTimeout   time.Duration `yaml:"identityTimeout" env:"IDENTITY_TIMEOUT"`
+	InternalKey       string        `yaml:"-" env:"LOGISTICS_INTERNAL_KEY"`
+	LogisticsGRPCAddr string        `yaml:"logisticsGRPCAddr" env:"LOGISTICS_GRPC_ADDR"`
+	LogisticsTimeout  time.Duration `yaml:"logisticsTimeout" env:"LOGISTICS_TIMEOUT"`
+	ProductTimeout    time.Duration `yaml:"productTimeout" env:"PRODUCT_TIMEOUT"`
+	WarehouseID       uuid.UUID     `yaml:"warehouseID" env:"WAREHOUSE_ID"`
 }
 
 type ServerConfig struct {
+	GRPCAddr          string        `yaml:"grpcAddr" env:"GRPC_ADDR"`
 	HTTPAddr          string        `yaml:"httpAddr" env:"HTTP_ADDR"`
 	ReadHeaderTimeout time.Duration `yaml:"readHeaderTimeout" env:"READ_HEADER_TIMEOUT"`
 	ShutdownTimeout   time.Duration `yaml:"shutdownTimeout" env:"SHUTDOWN_TIMEOUT"`
@@ -58,14 +59,14 @@ func Load() (*Config, error) {
 	if c.InternalKey == "" {
 		return nil, errors.New("LOGISTICS_INTERNAL_KEY required")
 	}
-	if c.Server.HTTPAddr == "" || c.Server.ReadHeaderTimeout <= 0 || c.Server.ShutdownTimeout <= 0 {
+	if c.Server.GRPCAddr == "" || c.Server.HTTPAddr == "" || c.Server.ReadHeaderTimeout <= 0 || c.Server.ShutdownTimeout <= 0 {
 		return nil, errors.New("invalid server address or timeout")
 	}
 	if c.DatabaseURL == "" {
 		return nil, errors.New("databaseURL required")
 	}
-	if c.IdentityURL == "" || c.IdentityTimeout <= 0 {
-		return nil, errors.New("invalid identity URL or timeout")
+	if c.IdentityGRPCAddr == "" || c.IdentityTimeout <= 0 {
+		return nil, errors.New("invalid identity gRPC address or timeout")
 	}
 	k := &c.Kafka
 	if err := k.Connection.Validate(); err != nil {
@@ -80,7 +81,7 @@ func Load() (*Config, error) {
 	if c.ProductTimeout <= 0 {
 		return nil, errors.New("productTimeout must be positive")
 	}
-	if c.LogisticsURL == "" || c.LogisticsTimeout <= 0 || c.WarehouseID == uuid.Nil {
+	if c.LogisticsGRPCAddr == "" || c.LogisticsTimeout <= 0 || c.WarehouseID == uuid.Nil {
 		return nil, errors.New("invalid logistics settings or WAREHOUSE_ID")
 	}
 	if k.OrderTopic == "" || k.FulfillmentTopic == "" || k.Payments.LookupAttempts <= 0 {

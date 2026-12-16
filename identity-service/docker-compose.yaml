@@ -8,7 +8,7 @@ services:
       POSTGRES_HOST: postgres
       POSTGRES_DATABASE: identity_service
       REDIS_ADDR: redis:6379
-      LOGISTICS_URL: http://logistic-gateway:8084
+      LOGISTICS_GRPC_ADDR: logistic-gateway:9084
       KAFKA_BROKERS: kafka:9092
       ANALYTIC_TOPIC:
     depends_on:

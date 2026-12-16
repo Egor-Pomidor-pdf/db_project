@@ -7,5 +7,9 @@ spec:
   selector:
     app: identity-service
   ports:
-    - port: 8080
+    - name: http
+      port: 8080
       targetPort: 8080
+    - name: grpc
+      port: 9080
+      targetPort: grpc

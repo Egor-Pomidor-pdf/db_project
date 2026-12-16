@@ -9,7 +9,8 @@
 ```mermaid
 flowchart LR
     Client[Покупатель] --> Traefik --> API[Order HTTP API]
-    API --> Identity[Identity Service]
+    API -->|gRPC| Identity[Identity Service]
+    API -->|gRPC| Logistics[Pickup.Check]
     API --> Create[CreateOrder]
     Create --> Catalog[Локальный каталог MVP]
     Create --> PG[(Order PostgreSQL)]
@@ -29,7 +30,7 @@ flowchart LR
 | `internal/application/service/order/` | Три сценария: `CreateOrder`, `GetOrder`, `ApplyPaymentResult`. Узкие интерфейсы объявлять рядом со сценарием-потребителем. Границу транзакции выразить операцией репозитория целиком, например `CreateWithOutbox`, чтобы вызывающий код не мог сохранить половину заказа. |
 | `internal/app/order/v1/` | Gin-обработчики, входные и выходные DTO, проверка HTTP-ввода, преобразование ошибок в HTTP-статусы. Здесь заканчивается работа с Bearer-токеном. |
 | `internal/infrastructure/storage/` | pgx-репозитории, SQL-транзакции, блокировки, чтение заказа, outbox и учёт обработанных сообщений. |
-| `internal/infrastructure/gateway/` | HTTP-клиент Identity и адаптер тестового каталога. Порт каталога принимает набор `variant_id` и возвращает для каждого варианта UUID артикула и цену в копейках. |
+| `internal/infrastructure/gateway/` | Адаптер тестового каталога. gRPC-клиент Identity находится в `common/identity`. Порт каталога принимает набор `variant_id` и возвращает для каждого варианта UUID артикула и цену в копейках. |
 | `internal/infrastructure/messagebus/` | Sarama producer, outbox flusher, kafka-go consumer, декодирование `common/events/payment`, публикация `common/events/order` и обработка недоставляемых сообщений. |
 
 Для публикации использовать **PostgreSQL outbox → Sarama SyncProducer → отметка подтверждённой отправки**. Для получения платежей использовать **consumer group, ручной commit, повторную обработку и DLQ**. Воркеры обрабатывают платежи по ключу заказа. Ручной commit выполняется по [watermark каждой партиции](order-v2-logistic-gateway-plan.md#пул-воркеров-и-ручной-commit).
@@ -41,7 +42,7 @@ flowchart LR
 | Таблица | Решение для MVP |
 |---|---|
 | `order_statuses` | Засеять `CREATED`, `PAID`, `IN_DELIVERY`, `COMPLETED`, `CANCELLED`. Бизнес-код использует стабильные строковые коды. MVP записывает первые два статуса. |
-| `orders` | UUID заказа, UUID покупателя и адреса, текущий статус, итоговая сумма и время создания. `user_id` и `address_id` — внешние идентификаторы без межсервисных FK. |
+| `orders` | UUID заказа, UUID покупателя и ПВЗ, текущий статус, итоговая сумма и время создания. `user_id` и `pickup_point_id` — внешние идентификаторы без межсервисных FK. |
 | `order_items` | UUID строки, FK заказа, `variant_id BIGINT`, количество и цена за единицу на момент оформления. Количество положительное, цена неотрицательная. |
 | `order_status_history` | Начальная запись `CREATED` создаётся вместе с заказом. Последующие записи добавляются только при фактической смене статуса. Для чтения использовать порядок `(changed_at, id)`. |
 | `outbox` | Сохранить `BIGINT id` и поля ER. Добавить `published_at NULL` и частичный индекс по `id` для неопубликованных строк. `payload` содержит готовый снимок события. |
@@ -57,12 +58,12 @@ flowchart LR
 
 ### `POST /orders`
 
-Тело запроса содержит `address_id` и непустой `items` из `{variant_id, quantity}`. Покупатель указывает товар и количество. Цену, артикул и итог определяет сервис.
+Тело запроса содержит `pickup_point_id` и непустой `items` из `{variant_id, quantity}`. Покупатель указывает товар и количество. Цену, артикул и итог определяет сервис.
 
-1. Проверить Bearer-токен через `GET /auth/validate`. UUID покупателя получить из `X-Account-ID` **ответа Identity**. Заголовок с идентификатором из клиентского запроса игнорировать.
-2. С тем же токеном запросить `GET /users/me/addresses` и проверить наличие `address_id`. Это уже существующий API Identity. Недоступность зависимости вернуть как `503`, отсутствие адреса у покупателя — как `404`.
+1. Проверить Bearer-токен через gRPC `Identity.Validate`. UUID покупателя получить из поля `user_id` ответа Identity. Заголовок с идентификатором из клиентского запроса игнорировать.
+2. С тем же токеном проверить сохранённый ПВЗ через `Identity.HasPoint` по `pickup_point_id`. Вызвать `Pickup.Check` в Logistics для проверки активности точки. Недоступность зависимости вернуть как `503`, отсутствие связи с ПВЗ — как `404`.
 3. Проверить количества, отклонить повторяющийся `variant_id`, одним вызовом получить варианты из локального каталога. Неизвестный вариант вернуть как `422`. Создать UUID заказа и строк, рассчитать итог.
-4. **В одной SQL-транзакции** записать `orders`, все `order_items`, историю `CREATED` и одну строку outbox с `OrderCreated`. Вызовы Identity и каталога завершить до открытия транзакции.
+4. **В одной SQL-транзакции** записать `orders`, все `order_items`, историю `CREATED` и одну строку outbox с `OrderCreated`. Вызовы Identity, Logistics и каталога завершить до открытия транзакции.
 5. После commit вернуть `201`, `Location: /orders/{id}` и представление заказа. Недоступность Kafka не мешает оформлению, пока PostgreSQL успешно сохраняет заказ и outbox.
 
 ### `GET /orders/{id}`

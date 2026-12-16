@@ -1,12 +1,13 @@
 server:
+  grpcAddr: ":9084"
   httpAddr: ":8084"
   readHeaderTimeout: 5s
   shutdownTimeout: 15s
 
 databaseURL: postgres://logistics@localhost:5432/logistics?sslmode=disable
-identityURL: http://localhost
+identityGRPCAddr: localhost:9080
 identityTimeout: 4s
-orderURL: http://localhost:8083
+orderGRPCAddr: localhost:9083
 orderTimeout: 2s
 handoverRetryInterval: 3s
 

@@ -21,16 +21,18 @@
 
 Из корня проекта подготовьте `identity-service/.env` по [инструкции Identity](../identity-service/README.md). Для Logistics скопируйте `logistic-gateway/.env.example` в `logistic-gateway/.env`. Сгенерируйте командой `openssl rand -hex 32` три разных значения.
 
-- `LOGISTICS_INTERNAL_KEY` используют только Logistics и Order для внутреннего HTTP-запроса.
+- `LOGISTICS_INTERNAL_KEY` используют только Logistics и Order для внутреннего gRPC-вызова.
 - В JSON `SCANNER_KEYS` замените `REPLACE_WAREHOUSE_KEY` и `REPLACE_PICKUP_KEY` на разные ключи. Значения UUID соответствуют тестовому складу и первому ПВЗ. Для второй точки добавьте отдельную пару ключа и UUID, заканчивающегося на `0002`.
 
 Запустите `make build`. Compose передаёт переменные сервисам из нужных файлов. Схемы Identity и Order рассчитаны на пустые БД. Старые адреса не переносятся. Compose создаёт отдельные тома PostgreSQL `identity_pg_v2` и `orders-data-v2`, сохраняя прежние тома на диске. Внешний маршрут Traefik — `http://localhost/logistics/`, внутренний порт Logistics — 8084.
 
 ## Конфигурация и запуск
 
-В [config/config.yaml](config/config.yaml) блок `kafka.fulfillment` задаёт подписку на оплаченные заказы, `kafka.consumer` задаёт [настройки пула воркеров и повторов](../docs/order/order-v2-logistic-gateway-plan.md#пул-воркеров-и-ручной-commit), `kafka.outbox` управляет размером пачки и отправкой статусов. Для выдачи используется HTTP. Интервал повторных запросов задаёт `handoverRetryInterval`.
+[Внутренний gRPC-сервер](../common/api/README.md) слушает `GRPC_ADDR` (по умолчанию `:9084`). Проверка сессии идёт через `IDENTITY_GRPC_ADDR`, подтверждение выдачи через `ORDER_GRPC_ADDR`.
 
-`internal/init.go` собирает зависимости, `internal/app.go` запускает HTTP, обработчик заданий, publisher и повторы выдачи. Параметры из `CONFIG_PATH` дополняют базовый YAML. Переменные окружения из [ConfigMap](../k8s/logistic-gateway/configmap.yaml) и Secret имеют высший приоритет.
+В [config/config.yaml](config/config.yaml) блок `kafka.fulfillment` задаёт подписку на оплаченные заказы, `kafka.consumer` задаёт [настройки пула воркеров и повторов](../docs/order/order-v2-logistic-gateway-plan.md#пул-воркеров-и-ручной-commit), `kafka.outbox` управляет размером пачки и отправкой статусов. Для подтверждения выдачи в Order используется gRPC. Интервал повторных запросов задаёт `handoverRetryInterval`.
+
+`internal/init.go` собирает зависимости, `internal/app.go` запускает HTTP, gRPC, обработчик заданий, publisher и повторы выдачи. Параметры из `CONFIG_PATH` дополняют базовый YAML. Переменные окружения из [ConfigMap](../k8s/logistic-gateway/configmap.yaml) и Secret имеют высший приоритет.
 
 ## Проверка одного заказа
 
@@ -78,4 +80,4 @@ curl -fsS -H "Authorization: Bearer $TOKEN" "http://localhost/logistics/orders/$
 curl -fsS -H "Authorization: Bearer $TOKEN" "http://localhost/orders/$ORDER_ID/history"
 ```
 
-Первые четыре скана попадают в Kafka через пакетный outbox. Статус Order может отставать от трекинга. При выдаче Logistics фиксирует `DELIVERED` и вызывает внутренний `POST /internal/orders/handover` с заголовком `X-Service-Key`. Запрос не опубликован через Traefik. При сбое фоновая задача повторяет его до получения `204`. Для диагностики проверьте `shipments` с заполненным `delivered_at` и пустым `order_synced_at`.
+Первые четыре скана попадают в Kafka через пакетный outbox. Статус Order может отставать от трекинга. При выдаче Logistics фиксирует `DELIVERED` и вызывает `Order.Handover` с ключом в metadata `x-service-key`. Запрос не опубликован через Traefik. При сбое фоновая задача повторяет его до получения gRPC-статуса `OK`. Для диагностики проверьте `shipments` с заполненным `delivered_at` и пустым `order_synced_at`.

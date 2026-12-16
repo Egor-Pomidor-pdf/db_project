@@ -59,7 +59,7 @@ func verify(ctx context.Context, tx pgx.Tx, id uuid.UUID, digest []byte) error {
 	return err
 }
 
-// Read the original delivery event so every HTTP retry carries the same ID and timestamp.
+// Read the original delivery event so every gRPC retry carries the same ID and timestamp.
 func (s *Storage) Pending(ctx context.Context) ([]l.Transition, error) {
 	rows, err := s.pool.Query(ctx, "SELECT "+eventColumns+` FROM shipments s JOIN shipment_tracking t ON s.id=t.shipment_id AND t.version=s.version
  WHERE s.delivered_at IS NOT NULL AND s.order_synced_at IS NULL ORDER BY s.delivered_at LIMIT 100`)

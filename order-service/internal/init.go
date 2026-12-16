@@ -7,13 +7,16 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"google.golang.org/grpc"
 
 	"github.com/Egor-Pomidor-pdf/db_project/common/analytics"
+	orderv1 "github.com/Egor-Pomidor-pdf/db_project/common/api/order/v1"
 	"github.com/Egor-Pomidor-pdf/db_project/common/bus"
 	"github.com/Egor-Pomidor-pdf/db_project/common/events/order"
 	"github.com/Egor-Pomidor-pdf/db_project/common/identity"
 	"github.com/Egor-Pomidor-pdf/db_project/common/outbox"
 	"github.com/Egor-Pomidor-pdf/db_project/common/pickup"
+	grpcapi "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/app/grpc"
 	v1 "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/app/order/v1"
 	orderservice "github.com/Egor-Pomidor-pdf/db_project/order-service/internal/application/service/order"
 	"github.com/Egor-Pomidor-pdf/db_project/order-service/internal/infrastructure/gateway/product"
@@ -29,13 +32,18 @@ func (a *App) init(ctx context.Context) error {
 		a.pool.Close()
 		return fmt.Errorf("storage: %w", err)
 	}
-	a.initGateways()
+	if err := a.initGateways(); err != nil {
+		a.pool.Close()
+		return fmt.Errorf("gRPC clients: %w", err)
+	}
 	if err := a.initProducers(); err != nil {
+		a.closeGateways()
 		a.pool.Close()
 		return fmt.Errorf("kafka: %w", err)
 	}
 	a.initServices()
 	a.initConsumers()
+	a.initGRPCServer()
 	a.initHTTPServer()
 	return nil
 }
@@ -54,10 +62,24 @@ func (a *App) initStorages(ctx context.Context) error {
 	return a.store.Migrate(ctx)
 }
 
-func (a *App) initGateways() {
-	a.identity = identity.New(a.cfg.IdentityURL, a.cfg.IdentityTimeout)
-	a.points = pickup.Client{URL: a.cfg.LogisticsURL, Timeout: a.cfg.LogisticsTimeout}
+func (a *App) initGateways() error {
+	var err error
+	a.identity, err = identity.New(a.cfg.IdentityGRPCAddr, a.cfg.IdentityTimeout)
+	if err != nil {
+		return err
+	}
+	a.points, err = pickup.New(a.cfg.LogisticsGRPCAddr, a.cfg.LogisticsTimeout)
+	if err != nil {
+		a.identity.Close()
+		return err
+	}
 	a.products = product.NewLocal()
+	return nil
+}
+
+func (a *App) closeGateways() {
+	a.identity.Close()
+	a.points.Close()
 }
 
 func (a *App) initProducers() error {
@@ -86,10 +108,15 @@ func (a *App) initHTTPServer() {
 	router := gin.New()
 	router.Use(gin.Recovery())
 	router.GET("/healthz", func(c *gin.Context) { c.Status(http.StatusOK) })
-	v1.New(a.orders, a.identity, a.points, a.cfg.InternalKey).Routes(router)
+	v1.New(a.orders, a.identity, a.points).Routes(router)
 	a.httpServer = &http.Server{
 		Addr:              a.cfg.Server.HTTPAddr,
 		Handler:           router,
 		ReadHeaderTimeout: a.cfg.Server.ReadHeaderTimeout,
 	}
+}
+
+func (a *App) initGRPCServer() {
+	a.grpcServer = grpc.NewServer()
+	orderv1.RegisterOrderServer(a.grpcServer, grpcapi.New(a.orders, a.cfg.InternalKey))
 }

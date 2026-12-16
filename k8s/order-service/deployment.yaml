@@ -20,6 +20,8 @@ spec:
           ports:
             - name: http
               containerPort: 8083
+            - name: grpc
+              containerPort: 9083
           envFrom:
             - configMapRef:
                 name: order-service-config

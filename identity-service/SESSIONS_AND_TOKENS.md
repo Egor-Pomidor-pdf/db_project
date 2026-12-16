@@ -35,7 +35,7 @@
 
 ## Проверка access
 
-`RequireUser`, `GET /auth/validate` и `POST /auth/introspect` используют один сценарий проверки:
+`RequireUser`, `GET /auth/validate` и `POST /auth/introspect` вместе с методами gRPC `Identity.Validate` и `Identity.HasPoint` используют один сценарий проверки.
 
 1. Проверить подпись, обязательный `exp` и совпадение `iss` с `JWT_ISSUER`. Сервис выдаёт HS256, а текущая функция проверки ключа принимает семейство HMAC.
 2. Проверить отсутствие `jti` в blacklist Redis.
@@ -46,7 +46,8 @@
 | Точка входа | Успех | Неактивный токен или ошибка |
 |---|---|---|
 | Приватные маршруты `/auth` и `/users` | Middleware пропускает запрос к обработчику. | `401` при отсутствующем или неактивном токене, `503` при внутренней ошибке проверки. |
-| `GET /auth/validate` | `200` без тела с заголовками `X-Account-ID` и `X-Session-ID`. Этот контракт используется Traefik ForwardAuth и Order Service. | `401` для отсутствующего или неактивного токена и при ошибке проверки. |
+| `GET /auth/validate` | `200` без тела с заголовками `X-Account-ID` и `X-Session-ID`. Этот контракт использует Traefik ForwardAuth. | `401` для отсутствующего или неактивного токена и при ошибке проверки. |
+| [gRPC Identity](../common/api/identity/v1/identity.proto) | Order и Logistics передают Bearer в metadata `authorization`. `Validate` возвращает `user_id`, а `HasPoint` проверяет связь текущего пользователя с ПВЗ. | `Unauthenticated` для отсутствующего или неактивного токена, `Unavailable` при сбое проверки сессии. |
 | `POST /auth/introspect` | Принимает Bearer или JSON `{"access_token":"..."}`. Возвращает `200` с `active`, `account_id`, `session_id` и `expires_at` в Unix-секундах. | При отсутствии токена возвращает `400`. Для неактивного токена возвращает `200` с `active: false`. При внутренней ошибке проверки тело содержит только `{"active":false}`. |
 
 ## Ротация refresh

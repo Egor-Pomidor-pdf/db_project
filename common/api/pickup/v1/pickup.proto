@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package pickup.v1;
+
+option go_package = "github.com/Egor-Pomidor-pdf/db_project/common/api/pickup/v1;pickupv1";
+
+import "google/protobuf/empty.proto";
+
+service Pickup {
+  // NotFound indicates an unknown or inactive pickup point.
+  rpc Check(CheckRequest) returns (google.protobuf.Empty);
+}
+
+message CheckRequest {
+  string pickup_point_id = 1;
+}

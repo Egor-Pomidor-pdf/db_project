@@ -15,12 +15,16 @@ func TestRoutesBeforeStartup(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := New(cfg)
-	a.initGateways()
+	if err := a.initGateways(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(a.closeGateways)
 	if err := a.initProducers(); err != nil {
 		t.Fatal(err)
 	}
 	a.initServices()
 	a.initConsumers()
+	a.initGRPCServer()
 	a.initHTTPServer()
 
 	for _, tc := range []struct {
@@ -32,7 +36,7 @@ func TestRoutesBeforeStartup(t *testing.T) {
 		{"GET", "/orders/test", 401},
 		{"GET", "/orders/test/history", 401},
 		{"POST", "/orders/test/cancel", 401},
-		{"POST", "/internal/orders/handover", 401},
+		{"POST", "/internal/orders/handover", 404},
 	} {
 		req := httptest.NewRequest(tc.method, tc.path, nil)
 		res := httptest.NewRecorder()
