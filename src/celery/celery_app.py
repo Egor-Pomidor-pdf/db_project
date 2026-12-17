@@ -1,54 +1,64 @@
-from celery import Celery, signals
-from celery.schedules import crontab
+import asyncio
 
-from src.config import REDIS_URL
-from src.db.cache import sync_redis_pool
+import httpx
+from redis.asyncio import Redis
+from sqlalchemy import text
 
-app = Celery(
-    'celery_app',
-    broker=REDIS_URL,
-    backend=REDIS_URL,
-    include=[
-        'src.celery.tasks.redis_update_task',
-        'src.celery.tasks.bot_send_task',
-        'src.celery.tasks.delete_schedule_task',
-        'src.celery.tasks.delete_logs_task',
-        'src.celery.tasks.cache_month_bulk_task'
+from celery import Celery
+from src.config import BOT_URL, REDIS_URL
+from src.db.sync_database import sync_engine
 
-    ]
-)
-
-app.conf.update(
-    task_serializer='json',
-    result_serializer='json',
-    timezone='UTC',
-    enable_utc=True,
-    worker_concurrency=8,
-    task_default_queue='default',
-    broker_transport_options={'visibility_timeout': 3600},
-
-    beat_schedule={
-        # Очистка расписаний - 1 число каждого месяца в 3:00
-        'delete-old-schedules-monthly': {
-            'task': 'src.celery.tasks.delete_scheduler_task',
-            'schedule': crontab(day_of_month=1, hour=3, minute=0),
-            'options': {'queue': 'cleanup'}
-        },
-
-        # Очистка логов - 1 число каждого месяца в 4:00
-        'delete-old-db_logs-monthly': {
-            'task': 'src.celery.tasks.delete_logs_task',
-            'schedule': crontab(day_of_month=1, hour=4, minute=0),
-            'options': {'queue': 'cleanup'}
-        },
-    }
-)
-
-@signals.worker_process_init.connect
-def worker_init(**kwargs):
-    sync_redis_pool.init()
+app = Celery("futura", broker=REDIS_URL)
+app.conf.beat_schedule = {
+    "notifications": {"task": "deliver", "schedule": 10.0},
+    "reports": {"task": "refresh", "schedule": 3600.0},
+}
 
 
-@signals.worker_process_shutdown.connect
-def worker_shutdown(**kwargs):
-    sync_redis_pool.close()
+@app.task(name="refresh")
+def refresh():
+    with sync_engine.begin() as conn:
+        conn.execute(text("SELECT refresh_attendance()"))
+
+
+async def invite(email):
+    from src.utils.password_manager import PasswordManager
+
+    async with Redis.from_url(REDIS_URL, decode_responses=True) as redis:
+        await PasswordManager(redis).save_code_and_send(None, email)
+
+
+@app.task(name="deliver")
+def deliver():
+    with sync_engine.begin() as conn:
+        row = (
+            conn.execute(
+                text("""SELECT * FROM notifications WHERE delivered_at IS NULL
+         AND attempts<5 ORDER BY attempts,id LIMIT 1 FOR UPDATE SKIP LOCKED""")
+            )
+            .mappings()
+            .first()
+        )
+        if not row:
+            return
+        try:
+            if row.kind == "invite":
+                asyncio.run(invite(row.payload["email"]))
+            elif BOT_URL:
+                httpx.post(
+                    BOT_URL.rstrip("/") + "/send_message",
+                    json=row.payload,
+                    headers={"Idempotency-Key": str(row.id)},
+                    timeout=10,
+                ).raise_for_status()
+        except Exception:
+            conn.execute(
+                text("UPDATE notifications SET attempts=attempts+1 WHERE id=:id"),
+                {"id": row.id},
+            )
+            return False
+        conn.execute(
+            text("UPDATE notifications SET delivered_at=now() WHERE id=:id"),
+            {"id": row.id},
+        )
+        return True

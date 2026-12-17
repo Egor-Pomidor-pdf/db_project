@@ -1,63 +1,115 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from redis.exceptions import RedisError
+from sqlalchemy.exc import DBAPIError, NoResultFound
 
-from src.api.auth import router as auth_router
-from src.api.employers import router as employer_router
-from src.api.workday import router as workday_router
-from src.api.events import router as event_router
-from src.api.card import router as product_router
-from src.api.residents import router as residents_router
-from src.api.locations import router as location_router
-from src.api.logs import router as logs_router
-from src.api.files import router as files_router
-from src.app_state import AppState
-from src.config import REDIS_URL
+from src.api import (
+    auth,
+    card,
+    employers,
+    events,
+    files,
+    locations,
+    logs,
+    reports,
+    residents,
+    workday,
+)
+from src.config import REDIS_URL, REFRESH_SECRET_KEY, SECRET_KEY, settings
 from src.db.async_cache import RedisPool
-from src.middlewares.token_validator import TokenValidationMiddleware
-from src.middlewares.admin_cheker import AdminRoleMiddleware
+from src.db.database import engine
+from src.logs.config import configure_logging
+from src.middlewares.logging_middleware import LoggingMiddleware
+from src.utils.jwt_tokens import get_current_admin, get_current_user
 
-redis_pool = RedisPool(REDIS_URL, max_connections=100)
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup
-    await redis_pool.init()
-    app.state.redis_pool = redis_pool
+async def lifespan(app):
+    if (
+        not SECRET_KEY
+        or not REFRESH_SECRET_KEY
+        or SECRET_KEY == REFRESH_SECRET_KEY
+        or min(len(SECRET_KEY), len(REFRESH_SECRET_KEY)) < 32
+    ):
+        raise RuntimeError(
+            "Two distinct JWT secrets of at least 32 characters required"
+        )
+    configure_logging()
+    pool = RedisPool(REDIS_URL)
+    await pool.init()
+    app.state.redis_pool = pool
+    try:
+        yield
+    finally:
+        await pool.close()
+        await engine.dispose()
 
-    yield
 
-    # Shutdown
-    await redis_pool.close()
-app = FastAPI(lifespan=lifespan)
-app.state = AppState(redis_pool=redis_pool)
-
-
-app.add_middleware(AdminRoleMiddleware)
-app.add_middleware(TokenValidationMiddleware)
-
+app = FastAPI(title="Futura CRM", lifespan=lifespan)
+app.add_middleware(LoggingMiddleware)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173","https://futura-employees.ru","https://www.futura-employees.ru"],  # Разрешить все источники (замените на конкретный домен для безопасности)
+    allow_origins=settings.CORS_ORIGINS,
     allow_credentials=True,
-    allow_methods=["*"],  # Разрешить все методы
-    allow_headers=["*"],  # Разрешить все заголовки
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
-app.include_router(auth_router)
-app.include_router(employer_router)
-app.include_router(workday_router)
 
-app.include_router(event_router)
-app.include_router(product_router)
-app.include_router(residents_router)
 
-app.include_router(location_router)
+@app.exception_handler(DBAPIError)
+async def db_error(request: Request, error):
+    state = getattr(error.orig, "sqlstate", "")
+    messages = {
+        "P1005": "Archived record",
+        "P1001": "Запись закрыта или событие началось",
+        "P1002": "Мест нет",
+        "P1003": "Пропуск недействителен или уже использован",
+        "P1004": "Есть активные регистрации",
+        "23505": "Дубликат записи",
+        "23503": "Нарушена связь записей",
+        "P0002": "Запись не найдена",
+        "23514": "Нарушено ограничение",
+        "23502": "Обязательное поле",
+        "40001": "Повторите операцию",
+        "40P01": "Повторите операцию",
+    }
+    status = (
+        404
+        if state == "P0002"
+        else 422
+        if state in ("23514", "23502", "22003")
+        else 409
+        if state in messages
+        else 503
+    )
+    return JSONResponse(
+        {"detail": messages.get(state, "Ошибка БД")}, status_code=status
+    )
 
-app.include_router(files_router)
 
-app.include_router(logs_router)
+@app.exception_handler(NoResultFound)
+async def missing(request, error):
+    return JSONResponse({"detail": "Запись не найдена"}, status_code=404)
 
-@app.get("/favicon.ico")
-async def favicon():
-    return {}
+
+@app.exception_handler(RedisError)
+async def redis_error(request, error):
+    return JSONResponse({"detail": "Redis временно недоступен"}, status_code=503)
+
+
+app.include_router(auth.router)
+for module in (employers, events, card, residents, workday, locations, files, reports):
+    app.include_router(module.router, dependencies=[Depends(get_current_user)])
+app.include_router(logs.router, dependencies=[Depends(get_current_admin)])
+
+
+@app.get("/health")
+async def health():
+    from sqlalchemy import text
+
+    async with engine.connect() as conn:
+        await conn.execute(text("SELECT 1 FROM events LIMIT 1"))
+    return {"status": "ok"}

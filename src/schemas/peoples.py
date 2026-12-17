@@ -1,75 +1,69 @@
 from datetime import date
-from typing import List, Optional
 
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, Field
 
 
 class ResidentCreate(BaseModel):
     fio: str
-    discount_value: int
-    description: Optional[str] = None
+    discount_value: int = Field(ge=0, le=100)
+    description: str | None = None
 
 
 class ResidentRead(BaseModel):
     id: int
     fio: str
-    discount_value: int
-    description: Optional[str]
+    discount_value: int = Field(ge=0, le=100)
+    description: str | None
 
-    class Config:
-        orm_mode = True
-
-
+    model_config = {"from_attributes": True}
 
 
 class ResidentReadForCards(BaseModel):
     id: int
     fio: str
-    discount_value: int
+    discount_value: int = Field(ge=0, le=100)
 
 
 class ResidentUpdate(BaseModel):
-    fio: Optional[str] = None
-    discount_value: Optional[int] = None
-    description: Optional[str] = None
+    fio: str | None = None
+    discount_value: int | None = Field(None, ge=0, le=100)
+    description: str | None = None
 
 
 class EmployerCreate(BaseModel):
-    email: str
+    email: EmailStr
     is_admin: bool
     date_of_birth: date
     fio: str
     work_type: str
-    contacts: Optional[List[str]] = None
-    description: Optional[str] = None
+    contacts: list[str] | None = None
+    description: str | None = None
     location_id: int
 
 
 class EmployerRead(BaseModel):
     id: int
-    email: str
-    hashed_password: str
-    date_of_birth: date
+    email: EmailStr
+    date_of_birth: date | None
     is_admin: bool
     fio: str
     work_type: str
-    contacts: Optional[List[str]]
-    description: Optional[str]
+    contacts: list[str] | None
+    description: str | None
     location_name: str
 
-    class Config:
-        orm_mode = True
+    model_config = {"from_attributes": True}
 
 
 class EmployerReadForValidate(BaseModel):
     id: int
-    email: str
+    email: EmailStr
     hashed_password: str
+    session_version: int
     is_admin: bool
     fio: str
 
-    class Config:
-        orm_mode = True
+    model_config = {"from_attributes": True}
 
 
 class EmployerReadForBirth(BaseModel):
@@ -85,6 +79,7 @@ class EmployerReadForCards(BaseModel):
     work_type: str
     is_admin: bool
 
+
 class EmployerReadLogs(BaseModel):
     id: int
     fio: str
@@ -94,12 +89,12 @@ class EmployerReadLogs(BaseModel):
 
 
 class EmployerUpdateAdmin(BaseModel):
-    is_admin: Optional[bool] = None
-    work_type: Optional[str] = None
-    location_id: Optional[int] = None
+    is_admin: bool | None = None
+    work_type: str | None = None
+    location_id: int | None = None
+
 
 class EmployerUpdateBasic(BaseModel):
-    fio: Optional[str] = None
-    contacts: Optional[List[str]] = None
-    description: Optional[str] = None
-
+    fio: str | None = None
+    contacts: list[str] | None = None
+    description: str | None = None

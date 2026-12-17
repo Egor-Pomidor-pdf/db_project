@@ -1,15 +1,13 @@
-from datetime import datetime, date, time
-from os import times_result
-from typing import Optional
+from datetime import date, datetime, time
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class CardCreate(BaseModel):
     title: str
     description: str
     exp: str
-    location_id: Optional[int]
+    location_id: int | None
 
 
 class CardRead(BaseModel):
@@ -17,7 +15,7 @@ class CardRead(BaseModel):
     title: str
     description: str
     exp: str
-    location_id: Optional[int]
+    location_id: int | None
 
 
 class CardUpdate(BaseModel):
@@ -25,50 +23,58 @@ class CardUpdate(BaseModel):
     title: str
     description: str
     exp: str
-    location_id: Optional[int]
+    location_id: int | None
 
 
 class EventCreate(BaseModel):
-    name: str
+    capacity: int | None = Field(None, gt=0)
+    registration_open: bool = False
+    name: str = Field(min_length=1, max_length=255)
     date_start: datetime
     description: str
-    location_id: Optional[int] = None
+    location_id: int | None = None
 
 
 class EventReadLogs(BaseModel):
-    id:int
-    name: str
+    id: int
+    name: str = Field(min_length=1, max_length=255)
     date_start: datetime
     description: str
-    location_id: Optional[int] = None
+    location_id: int | None = None
 
 
 class EventRead(BaseModel):
+    capacity: int | None
+    registration_open: bool
+    cancelled_at: datetime | None
     id: int
-    name: str
+    name: str = Field(min_length=1, max_length=255)
     date_start: datetime
     description: str
-    location_name: Optional[str]
+    location_name: str | None
 
-    class Config:
-        orm_mode = True
+    model_config = {"from_attributes": True}
+
 
 class WorkDayUpdate(BaseModel):
     location_id: int
     employer_id: int
 
+
 class EventReadMain(BaseModel):
     id: int
-    name: str
+    name: str = Field(min_length=1, max_length=255)
     date_start: datetime
     description: str
 
 
 class EventUpdate(BaseModel):
-    name: Optional[str] = None
-    date_start: Optional[datetime] = None
-    description: Optional[str] = None
-    location_id: Optional[int] = None
+    capacity: int | None = Field(None, gt=0)
+    registration_open: bool | None = None
+    name: str | None = None
+    date_start: datetime | None = None
+    description: str | None = None
+    location_id: int | None = None
 
 
 class WorkDayRead(BaseModel):
@@ -79,14 +85,15 @@ class WorkDayRead(BaseModel):
     employer_work_type: str  # Должность из Employer (work_type)
     number_work: int
 
-    class Config:
-        orm_mode = True  # Для работы с SQLAlchemy ORM
+    model_config = {"from_attributes": True}
 
     def model_dump_ext(self, **kwargs):
         # Переопределяем метод dict для преобразования datetime и time в строки
         data = super().model_dump(**kwargs)
         for key, value in data.items():
-            if isinstance(value, (datetime, time)):  # Если значение — это datetime или time
+            if isinstance(
+                value, (datetime, time)
+            ):  # Если значение — это datetime или time
                 data[key] = value.isoformat()  # Преобразуем в строку в формате ISO
         return data
 
@@ -107,37 +114,37 @@ class WorkDayProfileRead(BaseModel):
 
 
 class LocationCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=255)
     address: str
     description: str
 
 
 class LocationRead(BaseModel):
     id: int
-    name: str
+    name: str = Field(min_length=1, max_length=255)
     address: str
     description: str
 
-    class Config:
-        orm_mode = True  # Для работы с SQLAlchemy ORM
+    model_config = {"from_attributes": True}
 
 
 class LocationUpdate(BaseModel):
-    name: Optional[str] = None
-    address: Optional[str] = None
-    description: Optional[str] = None
+    name: str | None = None
+    address: str | None = None
+    description: str | None = None
 
 
 # ПРИВАТНАЯ СХЕМА
 
+
 class WorkDayFilter(BaseModel):
-    location_id: Optional[int] = None
-    page: Optional[int] = None
-    limit: Optional[int] = None
+    location_id: int | None = None
+    page: int | None = None
+    limit: int | None = None
 
 
 class EventFilter(BaseModel):
-    name: Optional[str] = None
+    name: str | None = None
     page: int = 1
-    location_id: Optional[int] = None
+    location_id: int | None = None
     limit: int = 10

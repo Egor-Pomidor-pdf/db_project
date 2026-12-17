@@ -9,7 +9,7 @@ from src.db.async_cache import RedisPool
 
 UOWDep = Annotated[IUnitOfWork, Depends(UnitOfWork)]
 
+
 def get_redis_pool(request: Request) -> RedisPool:
     state: AppState = request.app.state
     return state.redis_pool
-

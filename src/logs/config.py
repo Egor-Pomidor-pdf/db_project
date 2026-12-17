@@ -1,9 +1,10 @@
 import logging
-import structlog
 from contextvars import ContextVar
 from typing import Any
 
-request_context: ContextVar[dict[str, Any]] = ContextVar('request_context', default={})
+import structlog
+
+request_context: ContextVar[dict[str, Any]] = ContextVar("request_context", default={})
 
 
 def add_request_context(logger, method_name, event_dict):

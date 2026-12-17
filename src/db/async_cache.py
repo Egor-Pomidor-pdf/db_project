@@ -1,6 +1,7 @@
 # src/infrastructure/redis/pool.py
 import logging
-from redis.asyncio import Redis, ConnectionPool
+
+from redis.asyncio import ConnectionPool, Redis
 
 logger = logging.getLogger(__name__)
 

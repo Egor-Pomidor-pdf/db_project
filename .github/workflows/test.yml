@@ -1,0 +1,21 @@
+name: Futura
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check committed files for secrets
+        run: |
+          if git ls-files | grep -Eq '(^|/)\.env$|\.pyc$'; then exit 1; fi
+          if git grep -IlE "(secret_key|access_key|password)[[:space:]]*=[[:space:]]*['\"][A-Za-z0-9_+-]{8,}" -- src; then exit 1; fi
+      - run: python3 scripts/configure.py
+      - run: docker compose up --build -d
+      - run: curl --fail --retry 20 --retry-connrefused --retry-delay 2 http://127.0.0.1:8000/health
+      - run: docker compose run --rm tools ruff check src scripts tests
+      - run: docker compose run --rm tools
+      - run: docker compose run --rm tools python -m scripts.seed
+      - run: docker compose down -v
+        if: always()

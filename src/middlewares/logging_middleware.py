@@ -1,6 +1,7 @@
 # src/middlewares/logging_middleware.py
-import uuid
 import time
+import uuid
+
 from fastapi import Request
 from starlette.middleware.base import BaseHTTPMiddleware
 from structlog import get_logger
@@ -34,7 +35,9 @@ class LoggingMiddleware(BaseHTTPMiddleware):
         ctx = {
             "request_id": request_id,
             "method": request.method,
-            "path": request.url.path,
+            "path": request.url.path
+            if not request.url.path.startswith("/passes/")
+            else "/passes/{code}",
             "client_ip": request.client.host if request.client else None,
         }
 
@@ -56,7 +59,7 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             # Определяем уровень логирования по статус-коду
             log_data = {
                 "status_code": status_code,
-                "latency_ms": round(latency * 1000, 2)
+                "latency_ms": round(latency * 1000, 2),
             }
 
             if 200 <= status_code < 300:
@@ -77,17 +80,11 @@ class LoggingMiddleware(BaseHTTPMiddleware):
 
             elif 400 <= status_code < 500:
                 # Остальные 4xx — клиентские ошибки (warning)
-                logger.warning(
-                    "request_client_error",
-                    **log_data
-                )
+                logger.warning("request_client_error", **log_data)
 
             else:
                 # 5xx — серверные ошибки (error)
-                logger.error(
-                    "request_server_error",
-                    **log_data
-                )
+                logger.error("request_server_error", **log_data)
 
             # Добавляем request_id в заголовки ответа
             response.headers["X-Request-ID"] = request_id
@@ -100,10 +97,9 @@ class LoggingMiddleware(BaseHTTPMiddleware):
             # Необработанное исключение — всегда error
             logger.error(
                 "request_failed",
-                error=str(e),
                 error_type=type(e).__name__,
                 latency_ms=round(latency * 1000, 2),
-                exc_info=True  # ← добавит полный traceback
+                exc_info=False,  # ← добавит полный traceback
             )
             raise
 

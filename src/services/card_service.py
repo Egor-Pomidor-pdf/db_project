@@ -1,18 +1,21 @@
-from typing import Optional
-
 from src.data.unitofwork import IUnitOfWork
 from src.db_logs.loggers.manuals_logger import ManualLogger
-from src.models.items import LogType, LogAction
 from src.schemas.items import CardCreate, CardUpdate
-from src.schemas.logs import LogsCreate
 
 
 class CardService:
-
-    async def get_list_cards(self, uow: IUnitOfWork, page: int, limit: int,
-                             title: Optional[str], location_id: Optional[int]):
+    async def get_list_cards(
+        self,
+        uow: IUnitOfWork,
+        page: int,
+        limit: int,
+        title: str | None,
+        location_id: int | None,
+    ):
         async with uow:
-            manuals = await uow.card.find_cards_with_filter(page, limit, title, location_id)
+            manuals = await uow.card.find_cards_with_filter(
+                page, limit, title, location_id
+            )
             return manuals
 
     async def add_card(self, uow: IUnitOfWork, product: CardCreate, admin_id: int):

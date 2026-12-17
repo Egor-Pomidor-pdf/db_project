@@ -8,12 +8,12 @@ class LogAction(Enum):
 
 
 class LogType(Enum):
-    EMPLOYEE = 'Персонал'
-    MANUAL = 'Методички'
-    SCHEDULE = 'Расписание'
-    RESIDENTS = 'Постоянные гости'
-    EVENTS = 'События'
-    FILES = 'Файлы'
+    EMPLOYEE = "Персонал"
+    MANUAL = "Методички"
+    SCHEDULE = "Расписание"
+    RESIDENTS = "Постоянные гости"
+    EVENTS = "События"
+    FILES = "Файлы"
 
 
 class LogRelationObject:

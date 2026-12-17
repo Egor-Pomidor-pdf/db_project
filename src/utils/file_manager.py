@@ -1,138 +1,61 @@
-from aiobotocore.session import get_session
-from botocore.exceptions import ClientError
+import os
 from contextlib import asynccontextmanager
-from botocore.config import Config
 
+from aiobotocore.session import get_session
 from fastapi import HTTPException
 
 
 class S3Client:
-    def __init__(self, access_key: str, secret_key: str, endpoint_url: str, bucket_name: str):
-        self.config = {
-            "aws_access_key_id": access_key,
-            "aws_secret_access_key": secret_key,
-            "endpoint_url": endpoint_url,
-        }
-        self.bucket_name = bucket_name
-        self.session = get_session()
-        self.s3_config = Config(
-            region_name="gis-1",
-            s3={"addressing_style": "virtual"},  # Включение виртуального хостинга
-        )
+    def __init__(self):
+        try:
+            if not all(
+                os.getenv(key)
+                for key in [
+                    "S3_BUCKET",
+                    "S3_ENDPOINT",
+                    "S3_ACCESS_KEY",
+                    "S3_SECRET_KEY",
+                ]
+            ):
+                raise KeyError
+            self.bucket = os.environ["S3_BUCKET"]
+            self.config = dict(
+                endpoint_url=os.environ["S3_ENDPOINT"],
+                aws_access_key_id=os.environ["S3_ACCESS_KEY"],
+                aws_secret_access_key=os.environ["S3_SECRET_KEY"],
+                region_name=os.getenv("S3_REGION", "gis-1"),
+            )
+        except KeyError:
+            raise HTTPException(503, "Хранилище отключено")
 
     @asynccontextmanager
-    async def get_client(self):
-        async with self.session.create_client("s3", **self.config, config=self.s3_config) as client:
-            yield client
-
-    async def upload_file(
-            self,
-            file: bytes,
-            file_id: int,
-            category: str,
-            expansion: str,
-    ):
-        """
-        Загружает файл в S3 и возвращает ссылку на файл.
-        """
-        # Генерируем уникальное имя файла
-        object_name = f"{category}_{file_id}.{expansion}"
-
+    async def client(self):
         try:
-            async with self.get_client() as client:
-                await client.put_object(
-                    Bucket=self.bucket_name,
-                    Key=object_name,
-                    Body=file,
+            async with get_session().create_client("s3", **self.config) as client:
+                yield client
+        except Exception:
+            raise HTTPException(503, "Хранилище временно недоступно") from None
 
-                )
-                print(f"File {object_name} uploaded to {self.bucket_name}")
-                return True
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
+    async def upload_file(self, data, file_id, category, extension):
+        async with self.client() as client:
+            await client.put_object(
+                Bucket=self.bucket, Key=f"{category}_{file_id}.{extension}", Body=data
+            )
+        return await self.get_presigned_url(category, file_id, extension)
 
-    async def delete_file(self, category: str, file_id: int, expansion: str):
+    async def delete_file(self, category, file_id, extension):
+        async with self.client() as client:
+            await client.delete_object(
+                Bucket=self.bucket, Key=f"{category}_{file_id}.{extension}"
+            )
 
-        """
-        Удаляет файл из S3.
-        """
-        object_name = f"{category}_{file_id}.{expansion}"
-        try:
-            async with self.get_client() as client:
-                await client.delete_object(Bucket=self.bucket_name, Key=object_name)
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
-
-    # async def get_presigned_url(self, category: str, file_id: int):
-    #     filename = f"{category}_{file_id}"
-    #     async with self.get_client() as client:
-    #         try:
-    #             presigned_url = await client.generate_presigned_url(
-    #                 "get_object",
-    #                 Params={"Bucket": self.bucket_name, "Key": filename},
-    #                 ExpiresIn=3600  # Срок действия ссылки в секундах
-    #             )
-    #             return {"url": presigned_url}
-    #         except Exception as e:
-    #             raise HTTPException(status_code=500, detail=str(e))
-
-    async def get_presigned_url(self, category: str, file_id: int, expansion: str):
-        object_name = f"{category}_{file_id}.{expansion}"
-        async with self.get_client() as client:
-            try:
-                presigned_url = await client.generate_presigned_url(
-                    "get_object",
-                    Params={"Bucket": self.bucket_name, "Key": object_name},
-                    ExpiresIn=3600,  # Срок действия ссылки
-                )
-                return {"url": presigned_url}
-            except Exception as e:
-                raise HTTPException(status_code=500, detail=str(e))
-
-    async def update_file(self,
-                          file: bytes,
-                          file_id: int,
-                          category: str,
-                          expansion: str,
-                          old_expansion:str
-                          ):
-        try:
-            await self.delete_file(category, file_id, old_expansion)
-            await self.upload_file(file, file_id, category, expansion)
-        except Exception as e:
-            raise HTTPException(status_code=500, detail=str(e))
-
-# from aiobotocore.session import get_session
-# from botocore.config import Config
-# from fastapi import HTTPException
-#
-# class S3ClientTest:
-#     def __init__(self, access_key: str, secret_key: str, endpoint_url: str, bucket_name: str):
-#         self.config = {
-#             "aws_access_key_id": access_key,
-#             "aws_secret_access_key": secret_key,
-#             "endpoint_url": endpoint_url,
-#         }
-#         self.bucket_name = bucket_name
-#         self.session = get_session()
-#         self.s3_config = Config(
-#             region_name="gis-1",
-#             s3={"addressing_style": "virtual"},  # Включение виртуального хостинга
-#         )
-#
-#     async def get_presigned_url(self, category: str, file_id: int):
-#         filename = f"{category}_{file_id}"
-#         async with self.session.create_client(
-#             "s3",
-#             **self.config,
-#             config=self.s3_config,  # Добавляем конфигурацию клиента
-#         ) as client:
-#             try:
-#                 presigned_url = await client.generate_presigned_url(
-#                     "get_object",
-#                     Params={"Bucket": self.bucket_name, "Key": filename},
-#                     ExpiresIn=3600,  # Срок действия ссылки
-#                 )
-#                 return {"url": presigned_url}
-#             except Exception as e:
-#                 raise HTTPException(status_code=500, detail=str(e))
+    async def get_presigned_url(self, category, file_id, extension):
+        async with self.client() as client:
+            return await client.generate_presigned_url(
+                "get_object",
+                Params={
+                    "Bucket": self.bucket,
+                    "Key": f"{category}_{file_id}.{extension}",
+                },
+                ExpiresIn=3600,
+            )

@@ -1,81 +1,106 @@
-version: "3.8"
-
-networks:
-  futura_network:
-
+x-base: &base
+  image: futura-crm:local
+  build: .
+x-db: &db
+  DB_HOST: db
+  DB_PORT: 5432
+  DB_NAME: ${DB_NAME:-futura_demo}
+  DB_USER: futura_app
+  DB_PASS: ${DB_PASS:?run scripts/configure first}
+x-owner: &owner
+  <<: *db
+  MIGRATION_USER: postgres
+  MIGRATION_PASS: ${MIGRATION_PASS:?required}
+x-runtime: &runtime
+  <<: *db
+  SECRET_KEY: ${SECRET_KEY:?required}
+  REFRESH_SECRET_KEY: ${REFRESH_SECRET_KEY:?required}
+  COOKIE_SECURE: ${COOKIE_SECURE:-false}
+  REDIS_URL: redis://redis:6379/0
+  MAIL_USERNAME: demo
+  MAIL_PASSWORD: ""
+  MAIL_FROM: demo@example.com
+  MAIL_SERVER: mail
+  MAIL_PORT: 1025
+  MAIL_STARTTLS: "false"
+  USE_CREDENTIALS: "false"
+  BOT_URL: ${BOT_URL:-}
+x-deps: &deps
+  init:
+    condition: service_completed_successfully
+  redis:
+    condition: service_healthy
 services:
-#  db:
-#    container_name: postgres
-#    image: postgres:latest
-#    environment:
-#      POSTGRES_USER: ${DB_USER}
-#      POSTGRES_PASSWORD: ${DB_PASS}
-#      POSTGRES_DB: ${DB_NAME}
-#    volumes:
-#      - db_data:/var/lib/postgresql/data
-#    ports:
-#      - "5432:5432"
-#    env_file:
-#      - .env
-#    networks:
-#      - futura_network
-
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: ${DB_NAME:-futura_demo}
+      POSTGRES_PASSWORD: ${MIGRATION_PASS:?required}
+      PGTZ: Europe/Moscow
+    command: ["postgres","-c","timezone=Europe/Moscow"]
+    volumes: [db_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U postgres -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
   redis:
     image: redis:7-alpine
-    ports:
-      - "6379:6379"
-    networks:
-      - futura_network
-
-  futura_service:
-    container_name: futura_service
-    build:
-      context: .
-      dockerfile: Dockerfile
+    healthcheck:
+      test: ["CMD","redis-cli","ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+  mail:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:8025:8025"]
+  migrate:
+    <<: *base
+    environment: *owner
+    command: python -m scripts.migrate
+    depends_on:
+      db:
+        condition: service_healthy
+  init:
+    <<: *base
     environment:
-      DB_USER: ${DB_USER}
-      DB_PASS: ${DB_PASS}
-      DB_HOST: ${DB_HOST}
-      DB_PORT: ${DB_PORT}
-      DB_NAME: ${DB_NAME}
-      REDIS_HOST: redis
-    ports:
-      - "8000:8000"
-    restart: always
-    env_file:
-      - .env
+      <<: *db
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?required}
+    command: python -m src.init_data
     depends_on:
-#      - db
-      - redis
-    networks:
-      - futura_network
-
+      migrate:
+        condition: service_completed_successfully
+  futura_service:
+    <<: *base
+    environment:
+      <<: *runtime
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_REGION: ${S3_REGION:-gis-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+    depends_on: *deps
+    ports: ["127.0.0.1:8000:8000"]
   celery_worker:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command: celery -A src.celery.celery_app worker --loglevel=info --concurrency=8
-    depends_on:
-      - redis
-    env_file:
-      - .env
-    restart: on-failure
-    networks:
-      - futura_network  # ← добавили!
-
+    <<: *base
+    command: celery -A src.celery.celery_app worker --loglevel=info --concurrency=2
+    environment: *runtime
+    depends_on: *deps
   celery_beat:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command: celery -A src.celery.celery_app beat --loglevel=info
-    depends_on:
-      - redis
-    env_file:
-      - .env
-    restart: on-failure
-    networks:
-      - futura_network  # ← добавили!
-
-
+    <<: *base
+    command: celery -A src.celery.celery_app beat --schedule=/tmp/beat --loglevel=info
+    environment: *runtime
+    depends_on: *deps
+  tools:
+    <<: *base
+    profiles: [tools]
+    environment:
+      <<: [*runtime, *owner]
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?required}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+    depends_on: *deps
+    volumes: ["./docs:/app/docs"]
+    command: python -m pytest -q -p no:cacheprovider
 volumes:
   db_data:

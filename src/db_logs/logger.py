@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 
-from src.data.unitofwork import IUnitOfWork, UnitOfWork
+from src.data.unitofwork import IUnitOfWork
 
 
 class ILogger(ABC):

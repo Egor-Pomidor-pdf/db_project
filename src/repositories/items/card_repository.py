@@ -1,6 +1,4 @@
-from typing import Optional
-
-from sqlalchemy import select, delete
+from sqlalchemy import delete, select
 
 from src.data.repository import SQLAlchemyRepository
 from src.models.items import Card
@@ -10,21 +8,20 @@ class CardRepository(SQLAlchemyRepository):
     model = Card
 
     async def find_cards_with_filter(
-            self,
-            page: int,
-            limit: int,
-            title: Optional[str] = None,
-            location_id: Optional[int] = None
+        self,
+        page: int,
+        limit: int,
+        title: str | None = None,
+        location_id: int | None = None,
     ):
         # Основной запрос для данных
-        stmt = select(self.model).order_by(self.model.title.asc())
+        stmt = select(self.model).order_by(self.model.title.asc(), self.model.id)
 
         if title:
-            stmt = stmt.where(self.model.title.ilike(f'%{title}%'))
+            stmt = stmt.where(self.model.title.ilike(f"%{title}%"))
 
-        stmt = stmt.where(
-            (self.model.location_id == location_id)
-        )
+        if location_id is not None:
+            stmt = stmt.where(self.model.location_id == location_id)
 
         stmt = stmt.offset((page - 1) * limit).limit(limit)
 
