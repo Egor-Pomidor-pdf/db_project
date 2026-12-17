@@ -11,7 +11,7 @@ data:
   GRACEFUL_TIMEOUT: "10s"
   POSTGRES_HOST: "postgres"
   POSTGRES_PORT: "5432"
-  POSTGRES_USER: "postgres"
+  POSTGRES_USER: "identity_app"
   POSTGRES_DATABASE: "identity_service"
   POSTGRES_SSL_MODE: "disable"
   REDIS_ADDR: "redis:6379"

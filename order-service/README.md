@@ -1,6 +1,8 @@
 # Order Service
 
-Из корня репозитория запустить `make up` с заполненным `identity-service/.env` и [`logistic-gateway/.env`](../logistic-gateway/README.md). Сервис применяет схему к собственной базе PostgreSQL. Traefik направляет `/orders` на порт 8083. Для прямого запуска задать `DATABASE_URL`, `KAFKA_BROKERS`, `IDENTITY_GRPC_ADDR`, `LOGISTICS_GRPC_ADDR` и `LOGISTICS_INTERNAL_KEY`, затем выполнить `go run ./cmd` из каталога сервиса.
+Для Compose заполнить `identity-service/.env`, [`logistic-gateway/.env`](../logistic-gateway/README.md) и [`order-service/.env`](.env.example). Для существующего тома PostgreSQL в `ORDER_DB_PASSWORD` указать действующий пароль владельца. Из корня репозитория запустить `make build`. При следующих запусках использовать `make up`. Отдельный [сервис отчётов](../ORDER_ANALYTICS.md) читает данные из схемы `analytics` той же базы.
+
+Order применяет схему к собственной базе PostgreSQL. Traefik направляет `/orders` на порт 8083. Для прямого запуска задать `DATABASE_URL`, `KAFKA_BROKERS`, `IDENTITY_GRPC_ADDR`, `LOGISTICS_GRPC_ADDR` и `LOGISTICS_INTERNAL_KEY`, затем выполнить `go run ./cmd` из каталога сервиса.
 
 ## Инициализация и настройки
 
@@ -29,6 +31,8 @@
 `application/service/order.Product.Quote(ctx, variantIDs)` получает все варианты одним вызовом. Локальный адаптер знает варианты 1 и 2 по 19900 и 5500 копеек. Для подключения gRPC реализовать этот интерфейс и передать адаптер вместо `product.NewLocal()` в `initGateways` файла `internal/init.go`. Пропущенный вариант означает «товар не найден». Ошибка вызова прерывает оформление. SQL-транзакция начинается в `CreateWithOutbox` после получения и проверки котировок.
 
 ## События
+
+В Compose и [Kubernetes](../k8s/start.md) работает [payment-mock](../payment-mock/README.md). При создании заказа он автоматически публикует результат в `payments.events`. По умолчанию успешны около 90% заказов. Для демонстрации отмены до оплаты установите `PAYMENT_SUCCESS_PERCENT=0` перед созданием заказа.
 
 Order сохраняет заказ и снимок `common/events/order.OrderCreated` одной транзакцией. Publisher отправляет JSON в `orders.events` с Kafka key = UUID заказа. Заголовки — `event_type=order.created`, `aggregate_type=order`, `event_id=order:<outbox.id>`. Будущий consumer остатков Product подписывается своей группой и применяет изменение остатков идемпотентно по `event_id`. Позиция содержит UUID строки, UUID артикула и количество. Цена и артикул остаются такими, какими были при оформлении.
 

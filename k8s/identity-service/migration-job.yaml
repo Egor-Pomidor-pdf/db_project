@@ -1,36 +1,25 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: identity-migrate
+  generateName: identity-migrate-
   namespace: friend-net
 spec:
+  ttlSecondsAfterFinished: 3600
   backoffLimit: 5
   template:
     metadata:
       labels:
         app: identity-migrate
-      annotations:
-        vault.hashicorp.com/agent-pre-populate-only: "true"
-        vault.hashicorp.com/agent-inject: "true"
-        vault.hashicorp.com/role: "auth-service"
-        # Vault agent пишет /vault/secrets/env — shell-файл с переменными
-        vault.hashicorp.com/agent-inject-secret-env: "secret/data/friend-net/auth"
-        vault.hashicorp.com/agent-inject-template-env: |
-          {{- with secret "secret/data/friend-net/auth" -}}
-          POSTGRES_PASSWORD={{ .Data.data.postgres_password }}
-          JWT_SECRET={{ .Data.data.jwt_secret }}
-          JWT_REFRESH_SECRET={{ .Data.data.jwt_refresh_secret }}
-          {{- end -}}
     spec:
       restartPolicy: OnFailure
-      serviceAccountName: auth-service
+      automountServiceAccountToken: false
       containers:
         - name: identity-service
           image: identity-service:local
           imagePullPolicy: IfNotPresent
-          command: ["sh", "-c"]
-          args:
-            - "set -a && . /vault/secrets/env && set +a && exec /app/identity-service migrate"
+          args: ["migrate"]
           envFrom:
             - configMapRef:
                 name: identity-service-config
+            - secretRef:
+                name: identity-service-secrets

@@ -1,10 +1,19 @@
 services:
+  payment-mock:
+    build:
+      context: ..
+      dockerfile: payment-mock/Dockerfile
+    environment:
+      KAFKA_BROKERS: kafka:9092
+      PAYMENT_SUCCESS_PERCENT: ${PAYMENT_SUCCESS_PERCENT:-90}
+    networks: [traefik-net]
   order-service:
     build:
       context: ..
       dockerfile: order-service/Dockerfile
     environment:
-      DATABASE_URL: postgres://orders:orders@order-postgres:5432/orders?sslmode=disable
+      DATABASE_URL: postgres://orders@order-postgres:5432/orders?sslmode=disable
+      PGPASSWORD: ${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}
       IDENTITY_GRPC_ADDR: identity-service:9080
       LOGISTICS_GRPC_ADDR: logistic-gateway:9084
       LOGISTICS_INTERNAL_KEY: ${LOGISTICS_INTERNAL_KEY:?set LOGISTICS_INTERNAL_KEY}
@@ -19,7 +28,7 @@ services:
     environment:
       POSTGRES_DB: orders
       POSTGRES_USER: orders
-      POSTGRES_PASSWORD: orders
+      POSTGRES_PASSWORD: ${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}
     healthcheck:
       test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "orders", "-d", "orders"]
       interval: 3s
@@ -27,6 +36,53 @@ services:
       retries: 15
     volumes:
       - orders-data-v2:/var/lib/postgresql/data
+    networks: [orders]
+  order-analytics-migrate:
+    image: postgres:17-alpine
+    environment:
+      PGHOST: order-postgres
+      PGDATABASE: orders
+      PGUSER: orders
+      PGPASSWORD: ${ORDER_DB_PASSWORD:?set ORDER_DB_PASSWORD}
+      ORDER_ANALYTICS_PASSWORD: ${ORDER_ANALYTICS_PASSWORD:?set ORDER_ANALYTICS_PASSWORD}
+      ORDER_REFRESH_PASSWORD: ${ORDER_REFRESH_PASSWORD:?set ORDER_REFRESH_PASSWORD}
+    volumes:
+      - ./internal/infrastructure/storage:/db:ro,z
+    command: ["psql", "-X", "-f", "/db/install-analytics.sql"]
+    depends_on:
+      order-postgres:
+        condition: service_healthy
+    networks: [orders]
+  order-analytic-service:
+    build: ../order-analytic-service
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://order_analytics_reader@order-postgres:5432/orders?sslmode=disable
+      PGPASSWORD: ${ORDER_ANALYTICS_PASSWORD:?set ORDER_ANALYTICS_PASSWORD}
+      ORDER_ANALYTICS_KEY: ${ORDER_ANALYTICS_KEY:?set ORDER_ANALYTICS_KEY}
+    depends_on:
+      order-analytics-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8085/healthz"]
+      interval: 15s
+      timeout: 4s
+      retries: 3
+    networks: [orders, traefik-net]
+  order-analytics-refresh:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      PGHOST: order-postgres
+      PGDATABASE: orders
+      PGUSER: order_analytics_refresh
+      PGPASSWORD: ${ORDER_REFRESH_PASSWORD:?set ORDER_REFRESH_PASSWORD}
+    volumes:
+      - ./internal/infrastructure/storage/refresh-analytics.sql:/db/refresh-analytics.sql:ro,z
+    command: ["sh", "-c", "while true; do psql -X -v ON_ERROR_STOP=1 -f /db/refresh-analytics.sql; sleep 300; done"]
+    depends_on:
+      order-analytics-migrate:
+        condition: service_completed_successfully
     networks: [orders]
 networks:
   orders:

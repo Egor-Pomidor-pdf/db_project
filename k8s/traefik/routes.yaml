@@ -1,0 +1,72 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: traefik-routes
+  namespace: friend-net
+data:
+  routes.yml: |
+    http:
+      middlewares:
+        rate:
+          rateLimit: {average: 100, burst: 50}
+        jwt:
+          forwardAuth:
+            address: http://identity-service:8080/auth/validate
+            authRequestHeaders: [Authorization]
+            authResponseHeaders: [X-Account-ID, X-Session-ID]
+      routers:
+        identity-service:
+          rule: "PathPrefix(`/auth/`) || PathPrefix(`/users/`) || Path(`/healthz`)"
+          entryPoints: [web]
+          middlewares: [rate]
+          service: identity-service
+        logistic-gateway:
+          rule: "PathPrefix(`/logistics/`)"
+          entryPoints: [web]
+          middlewares: [rate]
+          service: logistic-gateway
+        order-service:
+          rule: "Path(`/orders`) || PathPrefix(`/orders/`)"
+          entryPoints: [web]
+          middlewares: [rate]
+          service: order-service
+        analytic-service:
+          rule: "PathPrefix(`/analytics/`)"
+          entryPoints: [web]
+          middlewares: [rate, jwt]
+          service: analytic-service
+        order-analytic-service:
+          rule: "PathPrefix(`/order-analytics/`)"
+          entryPoints: [web]
+          middlewares: [rate, jwt]
+          service: order-analytic-service
+        identity-service-frontend:
+          rule: "PathPrefix(`/`)"
+          entryPoints: [web]
+          middlewares: [rate]
+          service: identity-service-frontend
+      services:
+        identity-service:
+          loadBalancer:
+            servers:
+              - url: http://identity-service:8080
+        logistic-gateway:
+          loadBalancer:
+            servers:
+              - url: http://logistic-gateway:8084
+        order-service:
+          loadBalancer:
+            servers:
+              - url: http://order-service:8083
+        analytic-service:
+          loadBalancer:
+            servers:
+              - url: http://analytic-service:8082
+        order-analytic-service:
+          loadBalancer:
+            servers:
+              - url: http://order-analytic-service:8085
+        identity-service-frontend:
+          loadBalancer:
+            servers:
+              - url: http://identity-service-frontend:80

@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: payment-mock-config
+  namespace: friend-net
+data:
+  KAFKA_BROKERS: kafka:9092
+  ORDER_TOPIC: orders.events
+  PAYMENT_TOPIC: payments.events
+  PAYMENT_MOCK_GROUP: payment-mock-v1
+  PAYMENT_SUCCESS_PERCENT: "90"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-mock
+  namespace: friend-net
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: payment-mock}
+  template:
+    metadata:
+      labels: {app: payment-mock}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: payment-mock
+          image: payment-mock:local
+          imagePullPolicy: IfNotPresent
+          envFrom:
+            - configMapRef:
+                name: payment-mock-config

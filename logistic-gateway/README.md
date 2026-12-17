@@ -47,7 +47,7 @@ curl -fsS -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' 
   -d "{\"pickup_point_id\":\"$POINT\",\"items\":[{\"variant_id\":1,\"quantity\":2}]}" http://localhost/orders
 ```
 
-3. Подставьте UUID заказа в `ORDER_ID` и отправьте подтверждение оплаты в тестовый брокер.
+3. Подставьте UUID заказа в `ORDER_ID`. В Compose и [Kubernetes](../k8s/start.md) оплату автоматически эмулирует [payment-mock](../payment-mock/README.md). Для гарантированной успешной оплаты в Compose укажите `PAYMENT_SUCCESS_PERCENT=100` в `order-service/.env` до запуска. Следующая команда нужна только для ручного подтверждения, если эмулятор выключен или вернул отказ.
 
 ```sh
 printf 'event_type:payment.order-operation\t{"OrderId":"%s","Status":{"IsSuccess":true,"Reason":""}}\n' "$ORDER_ID" |

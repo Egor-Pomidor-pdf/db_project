@@ -5,5 +5,7 @@ use (
 	./common
 	./identity-service
 	./logistic-gateway
+	./order-analytic-service
 	./order-service
+	./payment-mock
 )

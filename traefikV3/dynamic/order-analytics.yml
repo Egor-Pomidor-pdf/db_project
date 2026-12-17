@@ -1,0 +1,12 @@
+http:
+  routers:
+    order-analytics:
+      rule: "Host(`localhost`) && PathPrefix(`/order-analytics/`)"
+      entryPoints: [web]
+      middlewares: [api-rate-limit, jwt-auth]
+      service: order-analytics
+  services:
+    order-analytics:
+      loadBalancer:
+        servers:
+          - url: http://order-analytic-service:8085

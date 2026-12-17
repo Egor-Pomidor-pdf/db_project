@@ -13,6 +13,7 @@ spec:
       labels:
         app: logistic-gateway
     spec:
+      automountServiceAccountToken: false
       containers:
         - name: logistic-gateway
           image: logistic-gateway:local
@@ -26,11 +27,11 @@ spec:
             - configMapRef:
                 name: logistic-gateway-config
           env:
-            - name: DATABASE_URL
+            - name: PGPASSWORD
               valueFrom:
                 secretKeyRef:
                   name: logistic-gateway-secrets
-                  key: DATABASE_URL
+                  key: PGPASSWORD
             - name: SCANNER_KEYS
               valueFrom:
                 secretKeyRef:

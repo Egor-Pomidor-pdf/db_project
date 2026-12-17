@@ -8,7 +8,7 @@ const initialResponse = {
 
 function App() {
   const [apiBaseUrl, setApiBaseUrl] = useState(
-    import.meta.env.VITE_API_BASE_URL || 'http://localhost'
+    import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? window.location.origin : 'http://localhost')
   )
   const [registerForm, setRegisterForm] = useState({ email: '', password: '', first_name: '', last_name: '', phone: '' })
   const [loginForm, setLoginForm] = useState({ email: '', password: '' })

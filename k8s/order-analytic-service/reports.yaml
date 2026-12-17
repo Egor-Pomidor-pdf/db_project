@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: order-analytics-config
+  namespace: friend-net
+data:
+  DATABASE_URL: "postgres://order_analytics_reader@postgres:5432/orders?sslmode=disable"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-analytic-service
+  namespace: friend-net
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: order-analytic-service}
+  template:
+    metadata:
+      labels: {app: order-analytic-service}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: reports
+          image: order-analytic-service:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8085}
+          envFrom:
+            - configMapRef: {name: order-analytics-config}
+            - secretRef: {name: order-analytics-reader}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+            timeoutSeconds: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-analytic-service
+  namespace: friend-net
+spec:
+  selector: {app: order-analytic-service}
+  ports:
+    - {name: http, port: 8085, targetPort: http}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: order-analytics-refresh
+  namespace: friend-net
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 2
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          containers:
+            - name: refresh
+              image: postgres:17-alpine
+              command: ["psql", "-X", "-v", "ON_ERROR_STOP=1", "-f", "/sql/refresh-analytics.sql"]
+              env:
+                - {name: PGHOST, value: postgres}
+                - {name: PGDATABASE, value: orders}
+                - {name: PGUSER, value: order_analytics_refresh}
+              envFrom:
+                - secretRef: {name: order-analytics-refresh}
+              volumeMounts:
+                - {name: sql, mountPath: /sql, readOnly: true}
+          volumes:
+            - name: sql
+              configMap:
+                name: database-scripts
+                items:
+                  - {key: refresh-analytics.sql, path: refresh-analytics.sql}

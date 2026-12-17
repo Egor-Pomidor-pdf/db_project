@@ -1,0 +1,25 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: kafka-topics-
+  namespace: friend-net
+spec:
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 4
+  template:
+    spec:
+      restartPolicy: Never
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      containers:
+        - name: create
+          image: apache/kafka:3.9.1
+          command: ["sh", "-ec"]
+          args:
+            - |
+              for topic in orders.events payments.events orders.fulfillment logistics.events analytic.event; do
+                for target in "$topic" "$topic.dlq"; do
+                  /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --create \
+                    --if-not-exists --topic "$target" --partitions 1 --replication-factor 1
+                done
+              done

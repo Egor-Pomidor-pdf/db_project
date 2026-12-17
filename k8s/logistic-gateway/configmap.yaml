@@ -4,6 +4,7 @@ metadata:
   name: logistic-gateway-config
   namespace: friend-net
 data:
+  DATABASE_URL: "postgres://logistics_app@postgres:5432/logistics?sslmode=disable"
   GRPC_ADDR: ":9084"
   HTTP_ADDR: ":8084"
   KAFKA_BROKERS: "kafka:9092"

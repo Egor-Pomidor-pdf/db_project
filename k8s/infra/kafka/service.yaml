@@ -20,6 +20,7 @@ metadata:
   namespace: friend-net
 spec:
   clusterIP: None
+  publishNotReadyAddresses: true
   selector:
     app: kafka
   ports:

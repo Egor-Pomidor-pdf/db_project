@@ -1,3 +1,4 @@
 .idea
+/order-service/.env
 /identity-service-frontend/node_modules/
 /identity-service-frontend/dist/

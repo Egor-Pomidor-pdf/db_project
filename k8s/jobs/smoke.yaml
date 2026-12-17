@@ -1,0 +1,81 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: order-smoke-
+  namespace: friend-net
+spec:
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 0
+  activeDeadlineSeconds: 240
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: smoke
+          image: node:22-alpine
+          env:
+            - name: SCANNER_KEYS
+              valueFrom:
+                secretKeyRef: {name: logistic-gateway-secrets, key: SCANNER_KEYS}
+            - name: ORDER_ANALYTICS_KEY
+              valueFrom:
+                secretKeyRef: {name: order-analytics-reader, key: ORDER_ANALYTICS_KEY}
+          command: ["node", "--input-type=module", "-e"]
+          args:
+            - |
+              import { randomUUID } from 'node:crypto'
+              import { setTimeout as sleep } from 'node:timers/promises'
+
+              const base = 'http://traefik'
+              const frontend = await fetch(base)
+              if (!frontend.ok || !(await frontend.text()).includes('id="root"')) throw Error('frontend unavailable')
+              async function api(path, body, headers = {}) {
+                const response = await fetch(base + path, {
+                  method: body ? 'POST' : 'GET',
+                  headers: {'Content-Type':'application/json', ...headers},
+                  body: JSON.stringify(body), signal: AbortSignal.timeout(10000),
+                })
+                if (!response.ok) throw Error(path + ' HTTP ' + response.status)
+                return response.json()
+              }
+              async function waitFor(label, check) {
+                for (let i=0; i<35; i++) {
+                  const value = await check()
+                  if (value) return value
+                  await sleep(1000)
+                }
+                throw Error('Timeout: ' + label + '. Check payment-mock logs and Kafka.')
+              }
+              const credentials = {email: randomUUID() + '@example.org', password: randomUUID()}
+              await api('/auth/register', {...credentials, first_name:'Demo', last_name:'Test'})
+              const login = await api('/auth/login', credentials)
+              const user = {Authorization: 'Bearer ' + login.access_token}
+              const point = '20000000-0000-4000-8000-000000000001'
+              const warehouse = '10000000-0000-4000-8000-000000000001'
+              const scanners = Object.entries(JSON.parse(process.env.SCANNER_KEYS))
+              function operator(location) {
+                const key = scanners.find(([,id]) => id === location)?.[0]
+                if (!key) throw Error('Missing scanner for ' + location)
+                return {'X-Scanner-Key':key}
+              }
+              await api('/users/me/addresses', {pickup_point_id:point}, user)
+              const order = await api('/orders', {pickup_point_id:point, items:[{variant_id:1,quantity:2}]}, user)
+              console.log('Created order', order.id)
+              const shipment = await waitFor('shipment', async () => {
+                const list = await api('/logistics/operator/shipments', undefined, operator(warehouse))
+                return list.find(item => item.order_id === order.id)
+              })
+              const scan = (operation, location, pickup_code = '') =>
+                api('/logistics/operator/scans', {scan_id:randomUUID(), barcode:shipment.barcode, operation, pickup_code}, operator(location))
+              for (const step of ['START_PROCESSING','CONFIRM_PACKING','DISPATCH']) await scan(step, warehouse)
+              await scan('RECEIVE_AT_PICKUP', point)
+              const status = async expected => (await api('/orders/' + order.id, undefined, user)).status === expected
+              await waitFor('READY_FOR_PICKUP', () => status('READY_FOR_PICKUP'))
+              const code = await api('/logistics/orders/' + order.id + '/pickup-code', {}, user)
+              await scan('HANDOVER', point, code.pickup_code)
+              await waitFor('COMPLETED', () => status('COMPLETED'))
+              const report = await api('/order-analytics/revenue', undefined, {...user, 'X-Analytics-Key':process.env.ORDER_ANALYTICS_KEY})
+              if (!report.items.length) throw Error('Missing revenue')
+              await api('/analytics/stats', undefined, user)
+              console.log('COMPLETED, PostgreSQL and ClickHouse reports available')

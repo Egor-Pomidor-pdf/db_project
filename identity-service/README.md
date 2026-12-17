@@ -8,9 +8,10 @@
 
 ```sh
 cp identity-service/.env.example identity-service/.env
+cp order-service/.env.example order-service/.env
 ```
 
-Заполните `JWT_SECRET` и `JWT_REFRESH_SECRET` разными значениями, сгенерированными командой `openssl rand -hex 32`. Настройте также [ключи Logistics](../logistic-gateway/README.md). Команда `make up` поднимает Identity, Order, Analytics и их зависимости, включая Kafka. API доступно по `http://localhost`. Команда `make build` пересобирает сервис, `make logs` показывает его логи.
+Заполните `POSTGRES_PASSWORD`, `JWT_SECRET` и `JWT_REFRESH_SECRET` разными значениями, сгенерированными командой `openssl rand -hex 32`. Настройте [ключи Logistics](../logistic-gateway/README.md) и [переменные Order](../ORDER_ANALYTICS.md). Команда `make up` поднимает сервисы и их зависимости, включая Kafka. API доступно по `http://localhost`. Команда `make build` пересобирает сервисы, `make logs` показывает логи Identity.
 
 Compose автоматически применяет SQL при создании пустого тома PostgreSQL. При запуске сервиса напрямую укажите параметры PostgreSQL и Redis и экспортируйте JWT-секреты. Из `identity-service/` выполните `go run ./cmd`. Сервис применяет идемпотентную схему при старте. Отдельная команда `go run ./cmd migrate` использует тот же SQL.
 

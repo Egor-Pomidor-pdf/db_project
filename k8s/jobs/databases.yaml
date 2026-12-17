@@ -1,0 +1,43 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  generateName: databases-
+  namespace: friend-net
+spec:
+  ttlSecondsAfterFinished: 3600
+  backoffLimit: 3
+  template:
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: migrate
+          image: postgres:17-alpine
+          command: ["psql", "-X", "-f", "/sql/bootstrap.sql"]
+          env:
+            - {name: PGHOST, value: postgres}
+            - {name: PGDATABASE, value: postgres}
+            - {name: PGUSER, value: postgres}
+            - name: PGPASSWORD
+              valueFrom:
+                secretKeyRef: {name: postgres-admin, key: PGPASSWORD}
+            - name: IDENTITY_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: identity-service-secrets, key: POSTGRES_PASSWORD}
+            - name: ORDERS_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: order-service-secrets, key: PGPASSWORD}
+            - name: LOGISTICS_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: logistic-gateway-secrets, key: PGPASSWORD}
+            - name: ORDER_ANALYTICS_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: order-analytics-reader, key: PGPASSWORD}
+            - name: ORDER_REFRESH_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: order-analytics-refresh, key: PGPASSWORD}
+          volumeMounts:
+            - {name: sql, mountPath: /sql, readOnly: true}
+      volumes:
+        - name: sql
+          configMap: {name: database-scripts}

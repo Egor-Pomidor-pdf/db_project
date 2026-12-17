@@ -13,46 +13,31 @@ spec:
     metadata:
       labels:
         app: postgres
-      annotations:
-        vault.hashicorp.com/agent-inject: "true"
-        vault.hashicorp.com/role: "postgres"
-        # Официальный образ postgres читает секреты из файлов через *_FILE переменные
-        vault.hashicorp.com/agent-inject-secret-postgres-user: "secret/data/friend-net/postgres"
-        vault.hashicorp.com/agent-inject-template-postgres-user: |
-          {{- with secret "secret/data/friend-net/postgres" -}}{{ .Data.data.postgres_user }}{{- end -}}
-        vault.hashicorp.com/agent-inject-secret-postgres-password: "secret/data/friend-net/postgres"
-        vault.hashicorp.com/agent-inject-template-postgres-password: |
-          {{- with secret "secret/data/friend-net/postgres" -}}{{ .Data.data.postgres_password }}{{- end -}}
-        vault.hashicorp.com/agent-inject-secret-postgres-db: "secret/data/friend-net/postgres"
-        vault.hashicorp.com/agent-inject-template-postgres-db: |
-          {{- with secret "secret/data/friend-net/postgres" -}}{{ .Data.data.postgres_db }}{{- end -}}
     spec:
-      serviceAccountName: postgres
+      automountServiceAccountToken: false
       containers:
         - name: postgres
           image: postgres:17-alpine
           ports:
             - containerPort: 5432
           env:
-            # Официальный postgres образ поддерживает _FILE суффикс — читает секрет из файла
-            - name: POSTGRES_USER_FILE
-              value: /vault/secrets/postgres-user
-            - name: POSTGRES_PASSWORD_FILE
-              value: /vault/secrets/postgres-password
-            - name: POSTGRES_DB_FILE
-              value: /vault/secrets/postgres-db
+            - name: POSTGRES_DB
+              value: identity_service
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: postgres-admin, key: PGPASSWORD}
           volumeMounts:
             - name: data
               mountPath: /var/lib/postgresql/data
           readinessProbe:
             exec:
-              command: ["pg_isready", "-U", "postgres"]
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
             initialDelaySeconds: 5
             periodSeconds: 5
             failureThreshold: 10
           livenessProbe:
             exec:
-              command: ["pg_isready", "-U", "postgres"]
+              command: ["pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
             initialDelaySeconds: 30
             periodSeconds: 10
           resources:

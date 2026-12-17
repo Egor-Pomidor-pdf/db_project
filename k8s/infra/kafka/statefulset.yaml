@@ -14,9 +14,12 @@ spec:
       labels:
         app: kafka
     spec:
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 1000
       containers:
         - name: kafka
-          image: apache/kafka:latest
+          image: apache/kafka:3.9.1
           ports:
             - containerPort: 9092   # broker
             - containerPort: 9093   # controller
@@ -36,7 +39,11 @@ spec:
             # Pod DNS через headless service: kafka-0.kafka-headless.friend-net.svc.cluster.local
             - name: KAFKA_CONTROLLER_QUORUM_VOTERS
               value: "1@kafka-0.kafka-headless.friend-net.svc.cluster.local:9093"
-            - name: KAFKA_KRAFT_CLUSTER_ID
+            - name: KAFKA_LOG_DIRS
+              value: /var/lib/kafka/data/logs
+            - name: KAFKA_HEAP_OPTS
+              value: "-Xmx512m -Xms256m"
+            - name: CLUSTER_ID
               value: "5L6g3nShT-eMCtK--X86sw"
             - name: KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR
               value: "1"

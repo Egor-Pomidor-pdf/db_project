@@ -1,0 +1,32 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: identity-service-frontend
+  namespace: friend-net
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: identity-service-frontend}
+  template:
+    metadata:
+      labels: {app: identity-service-frontend}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: frontend
+          image: identity-service-frontend:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 80}
+          readinessProbe:
+            httpGet: {path: /, port: http}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: identity-service-frontend
+  namespace: friend-net
+spec:
+  selector: {app: identity-service-frontend}
+  ports:
+    - {name: http, port: 80, targetPort: http}
