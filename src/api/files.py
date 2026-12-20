@@ -1,8 +1,10 @@
+import os
+
 from fastapi import APIRouter, HTTPException, UploadFile
 
 from src.api.dependses import UOWDep
 from src.db_logs.loggers.file_logger import FileLogger
-from src.utils.file_manager import S3Client
+from src.utils.file_manager import LocalFiles, S3Client
 from src.utils.jwt_tokens import user_dep
 
 router = APIRouter(tags=["files"], prefix="/files")
@@ -30,6 +32,9 @@ async def authorize(uow, user, category, file_id, expansion, write=True):
         else:
             repo = uow.card if category == "manuals" else uow.residents
             await repo.find_one(id=file_id)
+    directory = os.getenv("LOCAL_FILES_DIR")
+    if directory and not os.getenv("S3_ENDPOINT"):
+        return LocalFiles(directory)
     return S3Client()
 
 

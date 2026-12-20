@@ -48,6 +48,22 @@ def test_file_replace(client, monkeypatch):
     assert calls == ["upload"]
 
 
+def test_local_upload(client, monkeypatch, tmp_path):
+    monkeypatch.setenv("LOCAL_FILES_DIR", str(tmp_path))
+    monkeypatch.delenv("S3_ENDPOINT", raising=False)
+    prefix = "/files/resident/1/"
+    read = prefix + "get-photo?expansion=png"
+    assert client.get(read).json()["file_url"] is None
+    content = b"\x89PNG\r\n\x1a\n"
+    upload = client.post(
+        prefix + "upload-photo?expansion=png", files={"photo": ("image.png", content)}
+    )
+    assert upload.status_code == 200
+    assert client.get(read).json()["file_url"] == "data:image/png;base64,iVBORw0KGgo="
+    assert client.delete(prefix + "delete-photo?expansion=png").status_code == 200
+    assert client.get(read).json()["file_url"] is None
+
+
 def test_event_list(client):
     day = date.today() + timedelta(days=21)
     payload = dict(
@@ -58,6 +74,7 @@ def test_event_list(client):
     )
     ev = client.post("/events/admin/create_event", json=payload).json()["id"]
     assert client.get(f"/events/{ev}").json()["name"] == "Listing"
+    assert client.get(f"/events/{ev}").json()["location_id"] == 1
     assert (
         client.get(
             f"/events/get_events_with_filters?target_date={day}&name=Listing"

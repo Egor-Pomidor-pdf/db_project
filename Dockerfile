@@ -10,7 +10,7 @@ COPY sql sql
 COPY tests tests
 COPY alembic alembic
 COPY alembic.ini .
-RUN mkdir docs && chown appuser docs
+RUN mkdir docs uploads && chown appuser docs uploads
 USER appuser
 EXPOSE 8000
 CMD ["uvicorn","src.main:app","--host","0.0.0.0","--port","8000","--no-access-log"]

@@ -1,18 +1,28 @@
 """Run on the dedicated synthetic benchmark database."""
 
+import argparse
 import json
-from datetime import timedelta
 from pathlib import Path
 from statistics import median
 
 from sqlalchemy import create_engine, text
 
+from scripts.report import report_query
 from src.config import DB_NAME, database_url
 
-OUT = Path("docs/plans")
+
+def print_plan(node, indent=""):
+    name = node.get("Relation Name", node.get("Index Name", ""))
+    print(
+        f"{indent}{node['Node Type']} {name}  rows={node['Actual Rows']} "
+        f"loops={node['Actual Loops']}  hit={node['Shared Hit Blocks']} "
+        f"read={node['Shared Read Blocks']}"
+    )
+    for child in node.get("Plans", []):
+        print_plan(child, indent + "  ")
 
 
-def measure(conn, sql, args, tag):
+def measure(conn, sql, args, tag, plans):
     times = []
     for i in range(6):
         result = conn.execute(
@@ -21,10 +31,12 @@ def measure(conn, sql, args, tag):
         if i:
             times.append((result["Execution Time"], result))
     elapsed, plan = sorted(times, key=lambda x: x[0])[2]
-    (OUT / f"{tag}.json").write_text(
+    (plans / f"{tag}.json").write_text(
         json.dumps(plan, indent=2, ensure_ascii=False), encoding="utf8"
     )
     node = plan["Plan"]
+    print(f"\n{tag}  {elapsed:.3f} ms")
+    print_plan(node)
     return f"{elapsed:.3f} | {node['Shared Hit Blocks']} / {node['Shared Read Blocks']}"
 
 
@@ -41,10 +53,11 @@ def write_cost(conn):
     return median(times)
 
 
-def run():
+def run(output=Path("docs")):
     if not DB_NAME.endswith("_bench"):
         raise ValueError("Requires *_bench")
-    OUT.mkdir(exist_ok=True, parents=True)
+    plans = output / "plans"
+    plans.mkdir(exist_ok=True, parents=True)
     with create_engine(database_url(migrate=True)).connect() as conn:
         counts = [
             conn.scalar(text(f"SELECT count(*) FROM {table}"))
@@ -69,20 +82,16 @@ def run():
         )
         rows = []
         for i in [1, 4, 7]:
-            sql = Path(f"sql/reports/q{i}.sql").read_text(encoding="utf8")
+            sql, args = report_query(i, day)
             before = (
                 sql.replace("mv_location_attendance_monthly", "(" + base + ") monthly")
                 if i == 7
                 else sql
             )
-            args = dict(
-                location=-1,
-                start=day - timedelta(days={1: 7, 4: 0, 7: 365}[i]),
-                finish=day + timedelta(days=15),
-            )
             expected = conn.execute(text(before), args).all()
-            assert expected
-            b = measure(conn, before, args, f"q{i}-before")
+            if not expected:
+                raise ValueError(f"Q{i} returned no rows. Check the dataset date.")
+            b = measure(conn, before, args, f"q{i}-before", plans)
             if i == 1:
                 conn.exec_driver_sql(
                     "CREATE INDEX idx_workdays_location_date ON workdays(location_id,work_date)"
@@ -93,8 +102,9 @@ def run():
                     "CREATE INDEX event_location_start ON events(location_id,date_start)"
                 )
                 cost_after = write_cost(conn)
-            assert expected == conn.execute(text(sql), args).all()
-            a = measure(conn, sql, args, f"q{i}-after")
+            if expected != conn.execute(text(sql), args).all():
+                raise RuntimeError(f"Q{i} results differ after optimization")
+            a = measure(conn, sql, args, f"q{i}-after", plans)
             rows.append(f"| Q{i} | {len(expected)} | {b} | {a} |")
         refresh = conn.exec_driver_sql(
             "EXPLAIN (ANALYZE, FORMAT JSON) SELECT refresh_attendance()"
@@ -107,7 +117,8 @@ def run():
     result = f"""# Измерения PostgreSQL {version}
 
 Дата {day}. Набор из {sum(counts)} строк. Смены, события, регистрации и пропуска соответственно {counts}.
-Точка −1. Для Q1 начало за 7 дней до замера, Q4 с даты замера, Q7 за 365 дней. Конец через 15 дней.
+Точка −1. Для Q1 начало за 7 дней до замера, Q4 с даты замера. Конец через 15 дней.
+Для Q7 границы по началам месяцев [{args["start"]}, {args["finish"]}).
 После ANALYZE и одного прогрева взята медиана пяти запусков EXPLAIN (ANALYZE, BUFFERS). Буферы показаны как hit / read. Результаты до и после совпали.
 
 | Запрос | Строк | До, мс | Буферы | После, мс | Буферы |
@@ -119,9 +130,11 @@ Q1 проверяет уже имеющийся индекс смен по то�
 Вставка 1000 событий с аудитом до и после индекса Q4 заняла {cost_before:.3f} и {cost_after:.3f} мс. Разницу одного локального прогона следует перепроверять на целевом сервере.
 Файлы планов находятся в plans/. Все изменения индексов и тестовые вставки выполняются в откатываемой транзакции.
 """
-    Path("docs/performance.md").write_text(result, encoding="utf8")
+    (output / "performance.md").write_text(result, encoding="utf8")
     print(result)
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=Path("docs"))
+    run(parser.parse_args().output)

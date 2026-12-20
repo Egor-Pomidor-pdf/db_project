@@ -1,8 +1,53 @@
+import asyncio
+import base64
 import os
 from contextlib import asynccontextmanager
+from pathlib import Path
+from tempfile import NamedTemporaryFile
 
 from aiobotocore.session import get_session
 from fastapi import HTTPException
+
+
+class LocalFiles:
+    """Files for the local demo. Access still goes through /files authorization."""
+
+    def __init__(self, directory):
+        self.directory = Path(directory)
+
+    def path(self, category, file_id, extension):
+        # The API restricts category and extension to a list and parses ID as int.
+        return self.directory / f"{category}_{file_id}.{extension}"
+
+    async def upload_file(self, data, file_id, category, extension):
+        path = self.path(category, file_id, extension)
+
+        def write():
+            with NamedTemporaryFile(dir=self.directory, delete=False) as tmp:
+                tmp.write(data)
+            os.replace(tmp.name, path)
+
+        await asyncio.to_thread(write)
+        return self.data_url(data, extension)
+
+    async def delete_file(self, category, file_id, extension):
+        path = self.path(category, file_id, extension)
+        await asyncio.to_thread(path.unlink, missing_ok=True)
+
+    @staticmethod
+    def data_url(data, extension):
+        mime = {"jpg": "image/jpeg", "pdf": "application/pdf"}.get(
+            extension, f"image/{extension}"
+        )
+        return f"data:{mime};base64," + base64.b64encode(data).decode("ascii")
+
+    async def get_presigned_url(self, category, file_id, extension):
+        path = self.path(category, file_id, extension)
+        try:
+            data = await asyncio.to_thread(path.read_bytes)
+        except FileNotFoundError:
+            return None
+        return self.data_url(data, extension)
 
 
 class S3Client:

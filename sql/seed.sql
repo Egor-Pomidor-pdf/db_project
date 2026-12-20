@@ -21,7 +21,8 @@ INSERT INTO events(id,name,description,date_start,location_id,capacity,registrat
 -- Historical import, invisible outside this transaction.
 ALTER TABLE event_registrations DISABLE TRIGGER enforce_registration;
 INSERT INTO event_registrations(id,event_id,resident_id,registered_by,registered_at,cancelled_at)
- SELECT (-e.id)*10+j,e.id,-1-((-e.id*7+j)%500),e.location_id,
+ -- Keep one regular visitor per location, so Q6 has returning guests at scale 1.
+ SELECT (-e.id)*10+j,e.id,CASE WHEN j=1 THEN e.location_id ELSE -11-((-e.id*7+j)%490) END,e.location_id,
  e.date_start-interval '5 days',CASE WHEN j=6 THEN e.date_start-interval '1 day' END
  FROM events e CROSS JOIN generate_series(1,6) j
  WHERE e.id<0 AND e.cancelled_at IS NULL AND e.id%13<>0 AND j<=1+(-e.id)%6;

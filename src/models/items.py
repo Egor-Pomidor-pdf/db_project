@@ -71,6 +71,7 @@ class Events(Base):
     def to_read_model(self) -> "EventRead":
         return EventRead(
             id=self.id,
+            location_id=self.location_id,
             name=self.name,
             date_start=self.date_start,
             description=self.description,

@@ -44,6 +44,7 @@ class EventReadLogs(BaseModel):
 
 
 class EventRead(BaseModel):
+    location_id: int | None
     capacity: int | None
     registration_open: bool
     cancelled_at: datetime | None
