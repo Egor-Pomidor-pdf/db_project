@@ -113,13 +113,6 @@ class EmployerRepository(SQLAlchemyRepository):
         res = res.scalar_one()
         return res.to_read_model()
 
-    async def get_employee_for_logs(self, id: int):
-        stmt = select(self.model).where(self.model.id == id)
-
-        res = await self.session.execute(stmt)
-        res = res.scalar_one()
-        return res.for_logs_read()
-
     async def get_employer_by_work_type(self, work_type: str, fio: str | None = None):
         stmt = select(Employer).where(Employer.archived.is_(False))
         if work_type not in ("хостес", "бармен", "кальянный мастер"):

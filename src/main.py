@@ -13,7 +13,6 @@ from src.api import (
     events,
     files,
     locations,
-    logs,
     reports,
     residents,
     workday,
@@ -23,7 +22,7 @@ from src.db.async_cache import RedisPool
 from src.db.database import engine
 from src.logs.config import configure_logging
 from src.middlewares.logging_middleware import LoggingMiddleware
-from src.utils.jwt_tokens import get_current_admin, get_current_user
+from src.utils.jwt_tokens import get_current_user
 
 
 @asynccontextmanager
@@ -103,7 +102,6 @@ async def redis_error(request, error):
 app.include_router(auth.router)
 for module in (employers, events, card, residents, workday, locations, files, reports):
     app.include_router(module.router, dependencies=[Depends(get_current_user)])
-app.include_router(logs.router, dependencies=[Depends(get_current_admin)])
 
 
 @app.get("/health")

@@ -30,11 +30,15 @@ def seed(day, scale, *, if_missing=False):
                 raise RuntimeError(
                     "Dataset already present. Use a fresh database to change scale or date."
                 )
-            print(f"{name} — existing dataset, skipping import")
+            print(f"{name} — existing dataset, filling missing demo profile fields")
         else:
             print(f"{name} — loading day={day}, scale={scale}")
             sql = Path("sql/seed.sql").read_text(encoding="utf8")
             conn.execute(text(sql), {"day": day, "scale": scale})
+
+        # Older datasets omitted all optional fields on staff and residents.
+        profiles = Path("sql/seed_profiles.sql").read_text(encoding="utf8")
+        conn.execute(text(profiles), {"day": day})
 
         # Explicit fixture IDs bypass IDENTITY. Also repair earlier demo imports.
         conn.exec_driver_sql(

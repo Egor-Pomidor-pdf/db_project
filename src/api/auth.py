@@ -134,8 +134,8 @@ async def change_password(
 
 
 @router.post("/admin/register", dependencies=[Depends(get_current_admin)])
-async def register(new_user: EmployerCreate, uow: UOWDep, user: user_dep):
-    id = await EmployerService().add_employer(uow, new_user, int(user.id))
+async def register(new_user: EmployerCreate, uow: UOWDep):
+    id = await EmployerService().add_employer(uow, new_user)
     return {"status": "success", "id": id}
 
 

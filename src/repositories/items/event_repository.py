@@ -71,14 +71,3 @@ class EventRepository(SQLAlchemyRepository):
         stmt = update(self.model).values(data).filter_by(id=id).returning(self.model.id)
         res = await self.session.execute(stmt)
         return res.scalar_one()
-
-    async def get_event_for_logs(self, id: int):
-        stmt = (
-            select(Events)
-            .where(self.model.id == id)
-            .limit(1)  # Берём только первую запись
-        )
-
-        result = await self.session.execute(stmt)
-        event = result.scalars().first()
-        return event.read_for_logs() if event else None

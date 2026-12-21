@@ -9,7 +9,6 @@ import Events from './pages/admin/Events';
 import Residents from './pages/admin/Residents';
 import Manuals from './pages/admin/Manuals';
 import Reports from './pages/admin/Reports';
-import LogsPage from './pages/admin/Logs';
 import LoginPage from './pages/login/LoginPage';
 import AccessDeniedPage from './pages/AccessDeniedPage';
 import ProfilePage from './pages/profile/Profile';
@@ -57,7 +56,6 @@ export default function App() {
                   <Route path="residents" element={<Residents />} />
                   <Route path="manuals" element={<Manuals />} />
                   <Route path="reports" element={<Reports />} />
-                  <Route path="logs" element={<LogsPage />} />
                   <Route index element={<Navigate to="employers" />} />
                 </Route>
               </Routes>

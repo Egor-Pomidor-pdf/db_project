@@ -33,13 +33,26 @@ def db():
             """)
         from scripts.migrate import migrate
 
+        command.upgrade(Config("alembic.ini"), "futura_04")
+        with engine.begin() as c:
+            assert c.scalar(text("SELECT object_action FROM logs WHERE id=1")) == "old"
+            c.exec_driver_sql("UPDATE events SET description='updated' WHERE id=1")
+
         migrate()
         from src.init_data import bootstrap
 
         bootstrap()
         bootstrap()
         with engine.begin() as c:
-            assert c.scalar(text("SELECT object_action FROM logs WHERE id=1")) == "old"
+            assert c.scalar(text("SELECT to_regclass('public.logs')")) is None
+            assert c.scalar(text("SELECT to_regclass('public.db_logs')")) is None
+            previous = c.scalar(
+                text(
+                    "SELECT before_data->>'description' FROM audit_log "
+                    "WHERE entity='events' AND entity_id=1 AND operation='UPDATE'"
+                )
+            )
+            assert previous == "old"
             assert c.scalar(text("SELECT count(*) FROM employer WHERE is_admin")) == 1
             assert (
                 c.scalar(

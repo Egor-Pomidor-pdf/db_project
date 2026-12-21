@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Query
 from src.api.dependses import UOWDep
 from src.schemas.items import CardCreate, CardUpdate
 from src.services.card_service import CardService
-from src.utils.jwt_tokens import get_current_admin, user_dep
+from src.utils.jwt_tokens import get_current_admin
 
 router = APIRouter(
     tags=["cards"],
@@ -12,17 +12,17 @@ router = APIRouter(
 
 
 @router.post("/admin/add_card", dependencies=[Depends(get_current_admin)])
-async def add_card(uow: UOWDep, card: CardCreate, user: user_dep):
+async def add_card(uow: UOWDep, card: CardCreate):
     card_service = CardService()
-    id = await card_service.add_card(uow, card, int(user.id))
+    id = await card_service.add_card(uow, card)
 
     return {"status": "success", "id": id}
 
 
 @router.put("/admin/update_manual", dependencies=[Depends(get_current_admin)])
-async def update_card(uow: UOWDep, card: CardUpdate, user: user_dep):
+async def update_card(uow: UOWDep, card: CardUpdate):
     card_service = CardService()
-    id = await card_service.update_card(uow, card, int(user.id))
+    id = await card_service.update_card(uow, card)
 
     return {"status": "success", "id": id}
 
@@ -50,9 +50,9 @@ async def get_card(id: int, uow: UOWDep):
 
 
 @router.delete("/admin/delete_card", dependencies=[Depends(get_current_admin)])
-async def delete_product(uow: UOWDep, id: int, user: user_dep):
+async def delete_product(uow: UOWDep, id: int):
     card_service = CardService()
-    await card_service.delete_card(uow=uow, id=id, admin_id=int(user.id))
+    await card_service.delete_card(uow=uow, id=id)
     return {
         "status": "success",
     }

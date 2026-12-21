@@ -3,7 +3,6 @@ import os
 from fastapi import APIRouter, HTTPException, UploadFile
 
 from src.api.dependses import UOWDep
-from src.db_logs.loggers.file_logger import FileLogger
 from src.utils.file_manager import LocalFiles, S3Client
 from src.utils.jwt_tokens import user_dep
 
@@ -52,11 +51,6 @@ async def store(uow, user, category, file_id, expansion, photo, old=None):
     url = await manager.upload_file(data, file_id, category, expansion)
     if old and old != expansion:
         await manager.delete_file(category, file_id, old)
-    logger = FileLogger(int(user.id), uow)
-    if category == "resident":
-        await logger.log_for_resident(file_id)
-    if category == "manuals":
-        await logger.log_for_manual(file_id)
     return {"status": "success", "file_url": url}
 
 

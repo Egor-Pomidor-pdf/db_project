@@ -1,5 +1,4 @@
 from src.data.unitofwork import IUnitOfWork
-from src.db_logs.loggers.resident_logger import ResidentLogger
 from src.schemas.peoples import ResidentCreate, ResidentUpdate
 
 
@@ -27,29 +26,21 @@ class ResidentsService:
             return resident
 
     # ДЛЯ АДМИНА
-    async def add_resident(
-        self, uow: IUnitOfWork, resident: ResidentCreate, admin_id: int
-    ):
+    async def add_resident(self, uow: IUnitOfWork, resident: ResidentCreate):
         dict_resident = resident.model_dump(exclude_unset=True)
         async with uow:
-            await ResidentLogger(admin_id, uow).log_for_create(resident)
             id = await uow.residents.add_one(data=dict_resident)
             await uow.commit()
             return id
 
-    async def delete_resident(self, uow: IUnitOfWork, id: int, admin_id: int):
+    async def delete_resident(self, uow: IUnitOfWork, id: int):
         async with uow:
-            await ResidentLogger(admin_id, uow).log_for_delete(id)
-
             await uow.residents.delete_one(id=id)
             await uow.commit()
 
-    async def update_resident(
-        self, uow: IUnitOfWork, resident: ResidentUpdate, id: int, admin_id: int
-    ):
+    async def update_resident(self, uow: IUnitOfWork, resident: ResidentUpdate, id: int):
         dict_resident = resident.model_dump(exclude_unset=True)
         async with uow:
-            await ResidentLogger(admin_id, uow).log_for_update(id, resident)
             await uow.residents.edit_one(id=id, data=dict_resident)
             await uow.commit()
             return id

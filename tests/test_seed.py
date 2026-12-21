@@ -8,16 +8,58 @@ from scripts.seed import seed
 from src import config
 
 
+def check_demo_profiles(conn):
+    staff = conn.exec_driver_sql("""
+        SELECT count(*), count(date_of_birth), count(contacts), count(description),
+               count(DISTINCT contacts->>0)
+        FROM employer WHERE id < 0
+    """).one()
+    assert staff == (200, 190, 195, 195, 195)
+    complete = conn.exec_driver_sql("""
+        SELECT count(*) FROM employer
+        WHERE id < 0 AND date_of_birth IS NOT NULL AND contacts IS NOT NULL
+          AND description IS NOT NULL
+        GROUP BY location_id
+    """).scalars().all()
+    assert complete == [18] * 10
+    residents = conn.exec_driver_sql("""
+        SELECT count(*), count(description) FROM residents WHERE id < 0
+    """).one()
+    assert residents == (500, 475)
+
+
 def test_repeat_setup_and_reports(db, monkeypatch):
     name = f"seed_{uuid4().hex}_test"
     monkeypatch.setattr(config, "DB_NAME", name)
     with db.connect().execution_options(isolation_level="AUTOCOMMIT") as owner:
         owner.exec_driver_sql("CREATE DATABASE " + name)
         try:
-            for _ in range(2):
-                migrate()
-                seed(None, 1, if_missing=True)
-            with create_engine(config.database_url()).begin() as conn:
+            migrate()
+            seed(None, 1, if_missing=True)
+            app = create_engine(config.database_url())
+            with app.begin() as conn:
+                check_demo_profiles(conn)
+                # Simulate missing fields from the old seed alongside manual edits.
+                conn.exec_driver_sql("""
+                    UPDATE employer SET date_of_birth=NULL, contacts=NULL,
+                        description='Моя заметка' WHERE id=-1;
+                    UPDATE residents SET description=NULL WHERE id=-1;
+                    UPDATE residents SET description='Моя заметка' WHERE id=-2;
+                    INSERT INTO residents(fio, discount_value) VALUES('Новый гость', 0);
+                """)
+            migrate()
+            seed(None, 1, if_missing=True)
+            with app.begin() as conn:
+                check_demo_profiles(conn)
+                assert conn.exec_driver_sql(
+                    "SELECT description FROM employer WHERE id=-1"
+                ).scalar_one() == "Моя заметка"
+                assert conn.exec_driver_sql(
+                    "SELECT description FROM residents WHERE id=-2"
+                ).scalar_one() == "Моя заметка"
+                assert conn.exec_driver_sql(
+                    "SELECT description FROM residents WHERE id>0"
+                ).scalar_one() is None
                 conn.exec_driver_sql("SET LOCAL TIME ZONE 'Europe/Moscow'")
                 day = conn.scalar(text("SELECT current_date"))
                 for number in range(1, 9):

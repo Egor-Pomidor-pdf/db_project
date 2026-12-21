@@ -80,14 +80,6 @@ class EmployerReadForCards(BaseModel):
     is_admin: bool
 
 
-class EmployerReadLogs(BaseModel):
-    id: int
-    fio: str
-    work_type: str
-    is_admin: bool
-    location_id: int
-
-
 class EmployerUpdateAdmin(BaseModel):
     is_admin: bool | None = None
     work_type: str | None = None

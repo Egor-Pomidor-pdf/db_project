@@ -10,7 +10,6 @@ from src.schemas.peoples import (
     EmployerReadForBirth,
     EmployerReadForCards,
     EmployerReadForValidate,
-    EmployerReadLogs,
     ResidentRead,
 )
 
@@ -69,15 +68,6 @@ class Employer(Base):
             session_version=self.session_version,
             is_admin=self.is_admin,
             fio=self.fio,
-        )
-
-    def for_logs_read(self) -> "EmployerReadLogs":
-        return EmployerReadLogs(
-            id=self.id,
-            fio=self.fio,
-            work_type=self.work_type,
-            is_admin=self.is_admin,
-            location_id=self.location_id,
         )
 
 

@@ -3,7 +3,6 @@ import uuid
 from fastapi import HTTPException
 
 from src.data.unitofwork import IUnitOfWork
-from src.db_logs.loggers.employee_logger import EmployeeLogger
 from src.utils.jwt_tokens import hash_password, matches
 
 
@@ -71,7 +70,7 @@ class EmployerService:
             return list_of_birth
 
     # ДЛЯ АДМИНА
-    async def add_employer(self, uow, employer, admin_id):
+    async def add_employer(self, uow, employer):
         from src.services.notifications import enqueue
 
         async with uow:
@@ -82,20 +81,11 @@ class EmployerService:
                 hashed_password=hash_password(uuid.uuid4().hex),
             )
             employee_id = await uow.employers.add_one(data)
-            await EmployeeLogger(admin_id, uow).log_for_create(employer)
             await enqueue(uow, "invite", {"email": data["email"]})
             await uow.commit()
             return employee_id
 
-    async def edit_employer(
-        self, uow: IUnitOfWork, new_data: dict, id: int, admin_id: int
-    ):
-        async with uow:
-            await EmployeeLogger(admin_id, uow).log_for_update(id, new_data)
-            await uow.employers.edit_one(id=id, data=new_data)
-            await uow.commit()
-
-    async def edit_yourself(self, uow: IUnitOfWork, new_data: dict, id: int):
+    async def edit_employer(self, uow: IUnitOfWork, new_data: dict, id: int):
         async with uow:
             await uow.employers.edit_one(id=id, data=new_data)
             await uow.commit()
@@ -137,7 +127,6 @@ class EmployerService:
 
     async def delete_employer(self, uow: IUnitOfWork, id: int, admin_id: int):
         async with uow:
-            await EmployeeLogger(admin_id, uow).log_for_delete(id)
             from src.models.peoples import Employer
 
             if id == admin_id:

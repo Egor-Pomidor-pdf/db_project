@@ -64,16 +64,16 @@ async def get_employer(uow: UOWDep, id: int):
 @router.put("/edit_employer")
 async def edit_employer(uow: UOWDep, user: user_dep, new_data: EmployerUpdateBasic):
     new_data_dict = new_data.model_dump(exclude_unset=True)
-    await EmployerService().edit_yourself(uow, new_data_dict, int(user.id))
+    await EmployerService().edit_employer(uow, new_data_dict, int(user.id))
     return {"status": "ok"}
 
 
 @router.put("/admin/edit_employer", dependencies=[Depends(get_current_admin)])
 async def edit_employee_as_admin(
-    employer_id: int, new_data: EmployerUpdateAdmin, uow: UOWDep, user: user_dep
+    employer_id: int, new_data: EmployerUpdateAdmin, uow: UOWDep
 ):
     new_data_dict = new_data.model_dump(exclude_unset=True)
-    await EmployerService().edit_employer(uow, new_data_dict, employer_id, int(user.id))
+    await EmployerService().edit_employer(uow, new_data_dict, employer_id)
     return {"status": "ok"}
 
 

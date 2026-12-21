@@ -35,14 +35,6 @@ class EventCreate(BaseModel):
     location_id: int | None = None
 
 
-class EventReadLogs(BaseModel):
-    id: int
-    name: str = Field(min_length=1, max_length=255)
-    date_start: datetime
-    description: str
-    location_id: int | None = None
-
-
 class EventRead(BaseModel):
     location_id: int | None
     capacity: int | None
@@ -97,14 +89,6 @@ class WorkDayRead(BaseModel):
             ):  # Если значение — это datetime или time
                 data[key] = value.isoformat()  # Преобразуем в строку в формате ISO
         return data
-
-
-class WorkDayLogsRead(BaseModel):
-    id: int
-    work_date: date
-    employer_fio: str
-    location_id: int
-    number_work: int
 
 
 class WorkDayProfileRead(BaseModel):

@@ -96,7 +96,9 @@ def test_rollback(db):
 def test_api(client, db):
     assert "hashed_password" not in client.get("/auth/profile").text
     assert client.get("/health").status_code == 200
-    assert client.get("/openapi.json").status_code == 200
+    paths = client.get("/openapi.json").json()["paths"]
+    assert "/logs/admin/get_list" not in paths
+    assert "/audit" in paths
     start = date.today()
     shifts = [
         dict(

@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Query
 from src.api.dependses import UOWDep
 from src.schemas.peoples import ResidentCreate, ResidentUpdate
 from src.services.residents_service import ResidentsService
-from src.utils.jwt_tokens import get_current_admin, user_dep
+from src.utils.jwt_tokens import get_current_admin
 
 router = APIRouter(
     tags=["residents"],
@@ -39,24 +39,22 @@ async def get_resident(id: int, uow: UOWDep):
 
 
 @router.post("/admin/add_resident", dependencies=[Depends(get_current_admin)])
-async def add_new_resident(resident: ResidentCreate, uow: UOWDep, user: user_dep):
-    id = await ResidentsService().add_resident(uow, resident, int(user.id))
+async def add_new_resident(resident: ResidentCreate, uow: UOWDep):
+    id = await ResidentsService().add_resident(uow, resident)
     return {"status": "ok", "id": id}
 
 
 @router.delete("/admin/delete_resident", dependencies=[Depends(get_current_admin)])
-async def delete_resident(id: int, uow: UOWDep, user: user_dep):
-    await ResidentsService().delete_resident(uow, id, int(user.id))
+async def delete_resident(id: int, uow: UOWDep):
+    await ResidentsService().delete_resident(uow, id)
     return {
         "status": "ok",
     }
 
 
 @router.put("/admin/update_resident", dependencies=[Depends(get_current_admin)])
-async def update_resident(
-    id: int, resident: ResidentUpdate, uow: UOWDep, user: user_dep
-):
-    await ResidentsService().update_resident(uow, resident, id, int(user.id))
+async def update_resident(id: int, resident: ResidentUpdate, uow: UOWDep):
+    await ResidentsService().update_resident(uow, resident, id)
     return {
         "status": "ok",
     }

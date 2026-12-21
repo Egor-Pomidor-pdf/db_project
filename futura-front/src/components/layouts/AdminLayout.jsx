@@ -127,8 +127,7 @@ export default function AdminLayout({ mode }) {
     { to: "/admin/events", label: "События" },
     { to: "/admin/residents", label: "Гости" },
     { to: "/admin/manuals", label: "Материалы" },
-    { to: "/admin/reports", label: "Отчёты" },
-    { to: "/admin/logs", label: "Журнал" }
+    { to: "/admin/reports", label: "Отчёты" }
   ];
 
 

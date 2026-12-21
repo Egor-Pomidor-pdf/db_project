@@ -32,8 +32,7 @@ def migrate():
             for grant in [
                 "USAGE ON SCHEMA public",
                 "SELECT,INSERT,UPDATE ON employer,location,notifications",
-                "SELECT,INSERT ON logs,events",
-                "DELETE ON events",
+                "SELECT,INSERT,DELETE ON events",
                 "UPDATE(name,description,location_id,date_start,capacity,registration_open) ON events",
                 "SELECT,INSERT,UPDATE,DELETE ON residents,cards,workdays",
                 "SELECT ON audit_log,event_registrations,event_passes,v_shift_details,v_event_occupancy,mv_location_attendance_monthly,report_refresh",
@@ -41,14 +40,6 @@ def migrate():
                 "EXECUTE ON FUNCTION register_resident(int,int,int),cancel_event(int),process_pass(uuid,int,boolean),refresh_attendance()",
             ]:
                 cur.execute(sql.SQL("GRANT " + grant + " TO {}").format(role))
-            cur.execute("SELECT pg_get_serial_sequence('logs','id')::regclass::oid")
-            seq = cur.fetchone()[0]
-            cur.execute("SELECT relname FROM pg_class WHERE oid=%s", (seq,))
-            cur.execute(
-                sql.SQL("GRANT USAGE ON SEQUENCE {} TO {}").format(
-                    sql.Identifier(cur.fetchone()[0]), role
-                )
-            )
     engine.dispose()
 
 
